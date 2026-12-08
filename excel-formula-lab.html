@@ -1,0 +1,3373 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>Excel 公式靶场</title>
+<style>
+:root {
+  --bg: #121411;
+  --bg-elevated: #1a1d18;
+  --bg-subtle: #22261f;
+  --fg: #e6e8e2;
+  --fg-muted: #a3a89e;
+  --fg-subtle: #73786e;
+  --border: rgba(230, 232, 226, 0.12);
+  --border-strong: rgba(230, 232, 226, 0.22);
+  --accent: #dfe3d6;
+  --accent-fg: #141610;
+  --ok: #9bb892;
+  --bad: #d08b84;
+  --select: rgba(223, 227, 214, 0.14);
+  --header: #1e221c;
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 24px;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --font: "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Noto Sans CJK SC", "Microsoft YaHei", sans-serif;
+  --mono: ui-monospace, "SFMono-Regular", "Cascadia Mono", Consolas, "Liberation Mono", monospace;
+  --motion-quick: 150ms;
+  --motion-fast: 250ms;
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  color: var(--fg);
+  background: var(--bg);
+  font-family: var(--font);
+  font-size: 16px;
+  line-height: 1.5;
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--fg); }
+body { min-height: 100dvh; }
+button, input, textarea, select { font: inherit; color: inherit; }
+button { cursor: pointer; }
+button:disabled { cursor: not-allowed; opacity: 0.45; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.app {
+  height: 100dvh;
+  display: grid;
+  grid-template-rows: auto auto 1fr;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3) var(--space-4);
+  padding: var(--space-3) var(--space-4);
+  border-bottom: 1px solid var(--border);
+  background: var(--bg);
+}
+.brand { display: flex; gap: var(--space-3); align-items: center; min-width: 0; flex: 1 1 220px; }
+.mark {
+  width: 36px; height: 36px; flex: none;
+  display: grid; place-items: center;
+  border: 1px solid var(--border-strong);
+  border-radius: 18px;
+  color: var(--fg);
+}
+.mark svg { width: 20px; height: 20px; display: block; }
+.brand h1 { margin: 0; font-size: 1.125rem; font-weight: 600; letter-spacing: -0.02em; line-height: 1.25; }
+.brand p { margin: 0; color: var(--fg-muted); font-size: 0.8125rem; }
+.top-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; }
+.score {
+  font-variant-numeric: tabular-nums;
+  color: var(--fg-muted);
+  font-size: 0.875rem;
+  padding: 0 var(--space-2);
+}
+.score b { color: var(--fg); font-weight: 600; }
+
+.btn {
+  min-height: 40px;
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-strong);
+  background: transparent;
+  color: var(--fg);
+  transition: background var(--motion-quick) var(--ease), transform var(--motion-quick) var(--ease);
+}
+.btn:hover { background: var(--bg-subtle); }
+.btn:active { transform: scale(0.98); }
+.btn.primary { background: var(--accent); color: var(--accent-fg); border-color: transparent; }
+.btn.primary:hover { background: #f3f5ee; }
+.btn.small { min-height: 36px; padding: 0 var(--space-3); font-size: 0.875rem; }
+
+.mobile-tabs {
+  display: none;
+  gap: var(--space-1);
+  padding: var(--space-2) var(--space-3);
+  border-bottom: 1px solid var(--border);
+  overflow-x: auto;
+}
+.mobile-tabs button {
+  flex: 1 0 auto;
+  min-height: 44px;
+  border: 0;
+  background: transparent;
+  color: var(--fg-muted);
+  border-radius: var(--radius-sm);
+}
+.mobile-tabs button.on { background: var(--bg-subtle); color: var(--fg); }
+
+.body {
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 240px minmax(0, 1fr) 400px;
+}
+
+.pane {
+  min-height: 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.pane-levels, .pane-side { background: var(--bg-elevated); }
+.pane-levels { border-right: 1px solid var(--border); }
+.pane-side { border-left: 1px solid var(--border); }
+.pane-scroll { overflow: auto; padding: var(--space-3); display: flex; flex-direction: column; gap: var(--space-4); }
+
+.stage-label {
+  margin: var(--space-3) var(--space-3) var(--space-1);
+  color: var(--fg-subtle);
+  font-size: 0.75rem;
+  letter-spacing: 0.04em;
+}
+.level-btn {
+  width: calc(100% - 16px);
+  margin: 2px var(--space-2);
+  text-align: left;
+  border: 0;
+  background: transparent;
+  color: var(--fg);
+  border-radius: var(--radius-sm);
+  min-height: 44px;
+  padding: 8px 10px;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.level-btn small { color: var(--fg-subtle); font-variant-numeric: tabular-nums; width: 1.4rem; flex: none; }
+.level-btn.on { background: var(--bg-subtle); }
+.level-btn .tick {
+  margin-left: auto;
+  width: 16px; height: 16px; color: var(--ok); flex: none;
+}
+.level-btn .tick svg { width: 16px; height: 16px; display: block; }
+
+.grid-head, .side-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+  padding: var(--space-3) var(--space-4) 0;
+}
+.sheet-tabs { display: flex; gap: var(--space-1); flex-wrap: wrap; }
+.sheet-tabs button, .seg button {
+  min-height: 36px;
+  border-radius: var(--radius-sm);
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--fg-muted);
+  padding: 0 var(--space-3);
+}
+.sheet-tabs button.on, .seg button.on {
+  background: var(--bg-subtle);
+  color: var(--fg);
+  border-color: var(--border);
+}
+.seg { display: flex; gap: var(--space-1); padding: 0 var(--space-4); }
+.grow { flex: 1; }
+.muted { color: var(--fg-muted); font-size: 0.8125rem; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; padding: var(--space-2) var(--space-4) 0; }
+.chip {
+  font-size: 0.75rem;
+  color: var(--fg-muted);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 2px 8px;
+  font-variant-numeric: tabular-nums;
+}
+
+.formula-row {
+  display: grid;
+  grid-template-columns: 72px minmax(0, 1fr);
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4) var(--space-2);
+  align-items: center;
+}
+.namebox, .formula-bar, .textin, select.field {
+  min-height: 40px;
+  background: var(--bg);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  padding: 0 var(--space-3);
+}
+.namebox {
+  display: grid; place-items: center;
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+}
+.formula-bar { width: 100%; font-family: var(--mono); font-size: 0.875rem; }
+.value-line { margin: 0 var(--space-4) var(--space-2); min-height: 1.25rem; font-size: 0.8125rem; color: var(--fg-muted); font-variant-numeric: tabular-nums; }
+.value-line.bad { color: var(--bad); }
+
+.grid-scroll { flex: 1; overflow: auto; margin: 0 var(--space-3) var(--space-3); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--bg); }
+table.sheet { border-collapse: separate; border-spacing: 0; min-width: 100%; }
+.sheet th, .sheet td {
+  border-right: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+  height: 30px;
+  padding: 0 8px;
+  font-size: 0.8125rem;
+  white-space: nowrap;
+  max-width: 180px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sheet th {
+  background: var(--header);
+  color: var(--fg-muted);
+  font-weight: 500;
+  text-align: center;
+  position: sticky;
+  top: 0;
+  z-index: 2;
+}
+.sheet th.rowh, .sheet td.rowh {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background: var(--header);
+  color: var(--fg-muted);
+  text-align: center;
+  min-width: 40px;
+  width: 40px;
+}
+.sheet th.corner { left: 0; z-index: 3; }
+.sheet th.on, .sheet td.rowh.on { color: var(--fg); }
+.sheet td { background: var(--bg); font-variant-numeric: tabular-nums; cursor: cell; min-width: 84px; }
+.sheet td.num { text-align: right; }
+.sheet td.sel { background: var(--select); box-shadow: inset 0 0 0 1.5px var(--accent); }
+.sheet td.err { color: var(--bad); }
+.grid-foot { padding: 0 var(--space-4) var(--space-3); }
+
+.kicker { margin: 0; color: var(--fg-subtle); font-size: 0.75rem; letter-spacing: 0.04em; }
+.side-head h2 { margin: 0; font-size: 1.25rem; font-weight: 600; letter-spacing: -0.02em; line-height: 1.25; }
+.story { margin: 0; color: var(--fg); }
+.task { margin: 0; color: var(--fg-muted); }
+.textin {
+  width: 100%;
+  min-height: 88px;
+  padding: var(--space-3);
+  resize: vertical;
+  font-family: var(--mono);
+  font-size: 0.875rem;
+  line-height: 1.45;
+}
+.row-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.status {
+  margin: 0;
+  padding: var(--space-3);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  min-height: 48px;
+}
+.status.ok { border-color: rgba(155, 184, 146, 0.45); color: var(--ok); }
+.status.bad { border-color: rgba(208, 139, 132, 0.45); color: var(--bad); }
+.preview {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+  font-size: 0.8125rem;
+}
+.preview th, .preview td { text-align: left; padding: 4px 0; border-bottom: 1px solid var(--border); }
+.preview td:last-child, .preview th:last-child { text-align: right; }
+
+.hl {
+  font-family: var(--mono);
+  font-size: 0.875rem;
+  line-height: 1.55;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: var(--space-3);
+  overflow-x: auto;
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+.hl mark { background: var(--select); color: var(--fg); border-radius: 3px; padding: 0 2px; }
+.step-meta { margin: 0; color: var(--fg-muted); font-size: 0.875rem; }
+.presets { display: flex; flex-wrap: wrap; gap: 6px; }
+.presets button {
+  min-height: 32px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--fg-muted);
+  padding: 0 10px;
+  font-size: 0.75rem;
+}
+.presets button:hover { color: var(--fg); }
+
+.shortcut-list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; }
+.shortcut-list li {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: 8px 0;
+  border-bottom: 1px solid var(--border);
+  font-size: 0.875rem;
+}
+kbd {
+  font-family: var(--mono);
+  font-size: 0.75rem;
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+  padding: 2px 6px;
+  color: var(--fg);
+  background: var(--bg);
+}
+.quiz-box {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: var(--space-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  background: var(--bg);
+}
+.quiz-prompt { margin: 0; font-size: 1.125rem; font-weight: 600; min-height: 1.5em; }
+.quiz-feedback { margin: 0; min-height: 1.5em; color: var(--fg-muted); }
+
+.modal[hidden] { display: none; }
+.modal {
+  position: fixed;
+  inset: 0;
+  background: rgba(10, 12, 9, 0.72);
+  display: grid;
+  place-items: center;
+  padding: var(--space-4);
+  z-index: 20;
+}
+.modal-card {
+  width: min(560px, 100%);
+  max-height: min(80dvh, 720px);
+  overflow: auto;
+  background: var(--bg-elevated);
+  color: var(--fg);
+  border: 1px solid var(--border-strong);
+  border-radius: 32px;
+  padding: var(--space-5);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.28);
+}
+.modal-card h2 { margin: 0 0 var(--space-3); font-size: 1.25rem; font-weight: 600; }
+.report-line { margin: 0 0 var(--space-2); }
+.report-line.ok { color: var(--ok); }
+.report-line.bad { color: var(--bad); }
+.fail-list { margin: var(--space-2) 0 0; padding-left: 1.1rem; color: var(--bad); }
+.modal-card .row-actions { margin-top: var(--space-4); }
+
+@media (max-width: 960px) {
+  .mobile-tabs { display: flex; }
+  .body { display: block; overflow: hidden; }
+  .pane { display: none; height: 100%; }
+  .pane.on { display: flex; }
+  .pane-levels, .pane-side { border: 0; }
+  .btn { min-height: 44px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .btn { transition: none; }
+}
+
+</style>
+</head>
+<body>
+<script>
+/* Excel formula lab engine. Classic script: attaches ExcelLab to the global object. */
+(function (global) {
+  "use strict";
+
+  const SHEETS = [
+    { id: "考勤", label: "员工考勤", formulaName: "考勤" },
+    { id: "销售", label: "销售订单", formulaName: "销售" },
+    { id: "财务", label: "财务对账", formulaName: "财务" },
+  ];
+
+  const EMPLOYEES = [
+    ["E001", "张伟", "销售", "2020-03-15", 22, 1, 0, 8000, 92, "全勤"],
+    ["E002", "李娜", "财务", "2018-07-01", 20, 0, 2, 9500, 88, ""],
+    ["E003", "王强", "销售", "2021-11-20", 18, 3, 1, 7200, 75, "需关注"],
+    ["E004", "赵敏", "人事", "2019-01-08", 21, 0, 1, 7800, 90, ""],
+    ["E005", "刘洋", "销售", "2022-06-01", 22, 2, 0, 6800, 81, "全勤"],
+    ["E006", "陈静", "财务", "2017-09-12", 19, 1, 3, 11000, 95, ""],
+    ["E007", "周杰", "技术", "2023-02-14", 21, 0, 0, 12000, 86, ""],
+    ["E008", "吴芳", "销售", "2020-12-01", 16, 4, 2, 7000, 68, "需关注"],
+    ["E009", "郑凯", "技术", "2016-05-20", 22, 0, 0, 15000, 97, ""],
+    ["E010", "孙丽", "人事", "2021-04-09", 20, 1, 1, 7600, 84, "全勤"],
+    ["E011", "马超", "销售", "2019-08-30", 21, 2, 0, 8600, 79, ""],
+    ["E012", "黄蕾", "财务", "2024-01-15", 15, 0, 5, 9000, 72, "试用期"],
+  ];
+
+  const DEPT_RATE = [
+    ["销售", 0.12],
+    ["财务", 0.1],
+    ["人事", 0.08],
+    ["技术", 0.15],
+  ];
+
+  const LOOKUP_NAMES = ["张伟", "周杰", "陈晨", "郑凯", "黄蕾"];
+
+  const ORDERS = [
+    ["SO001", "2024-03-01", "张伟", "笔记本", 2, 4500, 0.95, "华东", "已完成"],
+    ["SO002", "2024-03-03", "刘洋", "鼠标", 10, 80, 1, "华北", "已完成"],
+    ["SO003", "2024-03-05", "王强", "显示器", 3, 1200, 0.9, "华南", "已取消"],
+    ["SO004", "2024-03-08", "吴芳", "键盘", 5, 260, 0.95, "华东", "已完成"],
+    ["SO005", "2024-03-12", "马超", "笔记本", 1, 4500, 0.88, "西南", "已完成"],
+    ["SO006", "2024-03-15", "张伟", "显示器", 2, 1200, 1, "华北", "已完成"],
+    ["SO007", "2024-03-18", "刘洋", "鼠标", 20, 80, 0.9, "华东", "已完成"],
+    ["SO008", "2024-03-20", "王强", "键盘", 8, 260, 1, "华南", "待发货"],
+    ["SO009", "2024-03-22", "吴芳", "笔记本", 4, 4500, 0.92, "华北", "已完成"],
+    ["SO010", "2024-03-25", "马超", "显示器", 1, 1200, 0.85, "西南", "已完成"],
+    ["SO011", "2024-03-28", "张伟", "键盘", 6, 260, 0.95, "华东", "已取消"],
+    ["SO012", "2024-03-30", "刘洋", "笔记本", 2, 4500, 1, "华南", "已完成"],
+  ];
+
+  const SHIP = {
+    headers: ["华东", "华北", "华南", "西南"],
+    rows: [
+      ["笔记本", 30, 45, 50, 60],
+      ["鼠标", 5, 8, 8, 12],
+      ["显示器", 20, 25, 28, 35],
+      ["键盘", 8, 10, 10, 15],
+    ],
+  };
+
+  const VOUCHERS = [
+    ["PZ001", "2024-03-01", "应收账款", "笔记本销售", 8550, 0, "销售", "PZ101"],
+    ["PZ002", "2024-03-01", "主营收入", "笔记本销售", 0, 8550, "销售", "PZ001"],
+    ["PZ003", "2024-03-03", "应收账款", "鼠标销售", 800, 0, "销售", ""],
+    ["PZ004", "2024-03-05", "银行存款", "误记", 3240, 3240, "财务", ""],
+    ["PZ005", "2024-03-08", "应收账款", "键盘", 1235, 0, "销售", "PZ105"],
+    ["PZ006", "2024-03-08", "主营收入", "键盘", 0, 1235, "销售", "PZ005"],
+    ["PZ007", "2024-03-12", "空白凭证", "漏记", 0, 0, "财务", ""],
+    ["PZ008", "2024-03-15", "应收账款", "显示器", 2400, 0, "销售", ""],
+    ["PZ009", "2024-03-18", "销售费用", "超限报销", 150000, 0, "销售", ""],
+    ["PZ010", "2024-03-22", "主营收入", "笔记本", 0, 16560, "销售", "PZ110"],
+    ["PZ011", "2024-03-25", "银行存款", "收款", 1020, 0, "财务", "PZ010"],
+    ["PZ012", "2024-03-30", "主营收入", "冲销", 0, 9000, "销售", ""],
+  ];
+
+  const FN_LIST =
+    "SUM、AVERAGE、COUNT、COUNTA、COUNTIF、SUMIF、SUMIFS、IF、IFS、AND、OR、LEFT、RIGHT、MID、LEN、TRIM、CONCAT、TEXT、DATE、DATEDIF、VLOOKUP、INDEX、MATCH、XLOOKUP";
+
+  const ARITY = {
+    SUM: [1, 255],
+    AVERAGE: [1, 255],
+    COUNT: [1, 255],
+    COUNTA: [1, 255],
+    COUNTIF: [2, 2],
+    SUMIF: [2, 3],
+    SUMIFS: [3, 255],
+    IF: [2, 3],
+    IFS: [2, 127],
+    AND: [1, 255],
+    OR: [1, 255],
+    LEFT: [1, 2],
+    RIGHT: [1, 2],
+    MID: [3, 3],
+    LEN: [1, 1],
+    TRIM: [1, 1],
+    CONCAT: [1, 255],
+    TEXT: [2, 2],
+    DATE: [3, 3],
+    DATEDIF: [3, 3],
+    VLOOKUP: [3, 4],
+    INDEX: [2, 3],
+    MATCH: [2, 3],
+    XLOOKUP: [3, 6],
+  };
+
+  function colToNum(col) {
+    let n = 0;
+    const s = String(col).toUpperCase();
+    for (let i = 0; i < s.length; i++) n = n * 26 + (s.charCodeAt(i) - 64);
+    return n;
+  }
+
+  function numToCol(n) {
+    let s = "";
+    let x = n;
+    while (x > 0) {
+      const m = (x - 1) % 26;
+      s = String.fromCharCode(65 + m) + s;
+      x = Math.floor((x - 1) / 26);
+    }
+    return s;
+  }
+
+  function addr(col, row) {
+    return numToCol(col) + row;
+  }
+
+  function isErr(v) {
+    return !!(v && typeof v === "object" && v.error === true);
+  }
+
+  function err(code, message) {
+    return { error: true, code, message };
+  }
+
+  function formatValue(v) {
+    if (isErr(v)) return v.code;
+    if (v == null || v === "") return "";
+    if (typeof v === "boolean") return v ? "TRUE" : "FALSE";
+    if (typeof v === "number") {
+      if (!Number.isFinite(v)) return "#NUM!";
+      const r = Math.round(v);
+      if (Math.abs(v - r) < 1e-8) return String(r);
+      const p = Number(v.toPrecision(12));
+      return String(p);
+    }
+    return String(v);
+  }
+
+  function formatLiteral(v) {
+    if (isErr(v)) return v.code;
+    if (v == null || v === "") return "（空）";
+    if (typeof v === "boolean") return v ? "TRUE" : "FALSE";
+    if (typeof v === "number") return formatValue(v);
+    if (typeof v === "string") return '"' + v.replace(/"/g, '""') + '"';
+    if (v && v.kind === "range") return "区域";
+    return formatValue(v);
+  }
+
+  function sameValue(a, b) {
+    if (isErr(a) || isErr(b)) return false;
+    if (typeof a === "number" && typeof b === "number") {
+      return Math.abs(a - b) <= 1e-6 + 1e-9 * Math.max(Math.abs(a), Math.abs(b));
+    }
+    if (typeof a === "string" && typeof b === "string") return a === b;
+    if (typeof a === "boolean" && typeof b === "boolean") return a === b;
+    if ((a == null || a === "") && (b == null || b === "")) return true;
+    return false;
+  }
+
+  function put(grid, col, row, value) {
+    const v = value === "" ? null : value;
+    grid[addr(col, row)] = { v };
+  }
+
+  function createWorkbook() {
+    const wb = { 考勤: {}, 销售: {}, 财务: {}, _cycle: 1 };
+    const attendanceHeaders = ["工号", "姓名", "部门", "入职日期", "出勤天数", "迟到次数", "请假天数", "基本工资", "绩效分", "备注", "脏数据姓名"];
+    attendanceHeaders.forEach((h, i) => put(wb.考勤, i + 1, 1, h));
+    EMPLOYEES.forEach((row, r) => {
+      row.forEach((cell, c) => put(wb.考勤, c + 1, r + 2, cell === "" ? null : cell));
+      put(wb.考勤, 11, r + 2, "  " + row[1] + "  ");
+    });
+    put(wb.考勤, 14, 1, "部门");
+    put(wb.考勤, 15, 1, "奖金系数");
+    DEPT_RATE.forEach((row, i) => {
+      put(wb.考勤, 14, i + 2, row[0]);
+      put(wb.考勤, 15, i + 2, row[1]);
+    });
+    put(wb.考勤, 18, 1, "待查姓名");
+    LOOKUP_NAMES.forEach((name, i) => put(wb.考勤, 18, i + 2, name));
+
+    const orderHeaders = ["订单号", "日期", "销售员", "产品", "数量", "单价", "折扣", "地区", "状态", "金额"];
+    orderHeaders.forEach((h, i) => put(wb.销售, i + 1, 1, h));
+    ORDERS.forEach((row, r) => {
+      row.forEach((cell, c) => put(wb.销售, c + 1, r + 2, cell));
+      const amount = row[4] * row[5] * row[6];
+      put(wb.销售, 10, r + 2, amount);
+    });
+    put(wb.销售, 11, 16, "产品");
+    SHIP.headers.forEach((h, i) => put(wb.销售, 12 + i, 16, h));
+    SHIP.rows.forEach((row, r) => {
+      row.forEach((cell, c) => put(wb.销售, 11 + c, 17 + r, cell));
+    });
+
+    const finHeaders = ["凭证号", "日期", "科目", "摘要", "借方", "贷方", "部门", "对方凭证"];
+    finHeaders.forEach((h, i) => put(wb.财务, i + 1, 1, h));
+    VOUCHERS.forEach((row, r) => {
+      row.forEach((cell, c) => put(wb.财务, c + 1, r + 2, cell === "" ? null : cell));
+    });
+    return wb;
+  }
+
+  function cloneWorkbook(src) {
+    const wb = { _cycle: (src._cycle || 1) + 1 };
+    for (const id of ["考勤", "销售", "财务"]) {
+      wb[id] = {};
+      for (const key of Object.keys(src[id] || {})) {
+        const cell = src[id][key];
+        wb[id][key] = { v: cell.v, f: cell.f || null };
+      }
+    }
+    return wb;
+  }
+
+  function dateToSerial(y, m, d) {
+    const ms = Date.UTC(y, m - 1, d);
+    const epoch = Date.UTC(1899, 11, 30);
+    return Math.round((ms - epoch) / 86400000);
+  }
+
+  function serialToParts(serial) {
+    const epoch = Date.UTC(1899, 11, 30);
+    const dt = new Date(epoch + Math.round(serial) * 86400000);
+    return { y: dt.getUTCFullYear(), m: dt.getUTCMonth() + 1, d: dt.getUTCDate() };
+  }
+
+  function toDateSerial(v) {
+    if (isErr(v)) return v;
+    if (typeof v === "number" && Number.isFinite(v)) return Math.round(v);
+    if (v instanceof Date) return dateToSerial(v.getFullYear(), v.getMonth() + 1, v.getDate());
+    if (typeof v === "string") {
+      const m = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(v.trim());
+      if (m) return dateToSerial(Number(m[1]), Number(m[2]), Number(m[3]));
+    }
+    return err("#VALUE!", "这里需要日期。可以写 2024-12-31，或用 DATE(年,月,日)。");
+  }
+
+  function normalizeFormula(input) {
+    const s = String(input == null ? "" : input).trim().replace(/\u3000/g, " ");
+    let out = "";
+    let inStr = false;
+    for (let i = 0; i < s.length; i++) {
+      const c = s[i];
+      if (inStr) {
+        out += c;
+        if (c === '"') {
+          if (s[i + 1] === '"') out += s[++i];
+          else inStr = false;
+        }
+        continue;
+      }
+      if (c === '"') {
+        inStr = true;
+        out += c;
+        continue;
+      }
+      const map = { "＝": "=", "（": "(", "）": ")", "，": ",", "；": ",", ";": ",", "：": ":" };
+      out += map[c] || c;
+    }
+    return out;
+  }
+
+  function lex(body) {
+    const tokens = [];
+    let i = 0;
+    while (i < body.length) {
+      const c = body[i];
+      if (c === " " || c === "\t" || c === "\n" || c === "\r") {
+        i++;
+        continue;
+      }
+      const start = i;
+      if (c === '"') {
+        i++;
+        let str = "";
+        let closed = false;
+        while (i < body.length) {
+          if (body[i] === '"') {
+            if (body[i + 1] === '"') {
+              str += '"';
+              i += 2;
+              continue;
+            }
+            i++;
+            closed = true;
+            break;
+          }
+          str += body[i++];
+        }
+        if (!closed) return { error: "字符串少了结束引号。文本两端都要用英文双引号。" };
+        tokens.push({ type: "str", v: str, start, end: i });
+        continue;
+      }
+      if (c === "'") {
+        i++;
+        let name = "";
+        while (i < body.length && body[i] !== "'") name += body[i++];
+        if (body[i] !== "'") return { error: "工作表名称少了结束的单引号。" };
+        i++;
+        tokens.push({ type: "sheet", v: name, start, end: i });
+        continue;
+      }
+      if (c === "$" || /[A-Za-z]/.test(c)) {
+        const m = /^(\$?)([A-Za-z]{1,3})(\$?)(\d+)/.exec(body.slice(i));
+        if (m) {
+          i += m[0].length;
+          tokens.push({
+            type: "cell",
+            v: { absCol: m[1] === "$", col: m[2].toUpperCase(), absRow: m[3] === "$", row: Number(m[4]) },
+            start,
+            end: i,
+          });
+          continue;
+        }
+      }
+      if (/[A-Za-z_\u4e00-\u9fff]/.test(c)) {
+        const m = /^[A-Za-z_\u4e00-\u9fff][A-Za-z0-9_\u4e00-\u9fff]*/.exec(body.slice(i));
+        i += m[0].length;
+        tokens.push({ type: "ident", v: m[0], start, end: i });
+        continue;
+      }
+      if (/[0-9.]/.test(c)) {
+        const m = /^(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?/.exec(body.slice(i));
+        if (!m) return { error: "数字格式看不懂。例如写成 12 或 3.5。" };
+        i += m[0].length;
+        const n = Number(m[0]);
+        if (!Number.isFinite(n)) return { error: "这个数字太大或太小，算不了。" };
+        tokens.push({ type: "num", v: n, start, end: i });
+        continue;
+      }
+      const two = body.slice(i, i + 2);
+      if (two === "<>" || two === "<=" || two === ">=" || two === "!=") {
+        i += 2;
+        tokens.push({ type: "op", v: two === "!=" ? "<>" : two, start, end: i });
+        continue;
+      }
+      if ("+-*/^&=<>".includes(c)) {
+        i++;
+        tokens.push({ type: "op", v: c, start, end: i });
+        continue;
+      }
+      if ("(),:%!".includes(c)) {
+        i++;
+        const type = { "(": "lparen", ")": "rparen", ",": "comma", ":": "colon", "%": "percent", "!": "bang" }[c];
+        tokens.push({ type, v: c, start, end: i });
+        continue;
+      }
+      return { error: "公式里有无法识别的符号「" + c + "」。运算符请用英文符号。" };
+    }
+    return { tokens };
+  }
+
+  function parseFormula(raw) {
+    const formula = normalizeFormula(raw);
+    if (!formula || formula === "=") {
+      return { error: true, message: "先写一个公式。可以从等号开始，例如 =SUM(H2:H13)。", formula };
+    }
+    let offset = 0;
+    let body = formula;
+    if (body.startsWith("=")) {
+      offset = 1;
+      body = body.slice(1);
+    }
+    if (!body.trim()) {
+      return { error: true, message: "等号后面还是空的。写上函数或单元格，例如 =SUM(H2:H13)。", formula };
+    }
+    const lexed = lex(body);
+    if (lexed.error) return { error: true, message: lexed.error, formula };
+    const tokens = lexed.tokens.map((t) => ({ ...t, start: t.start + offset, end: t.end + offset }));
+    const p = new Parser(tokens, formula);
+    const ast = p.parseExpr();
+    if (p.error) return { error: true, message: p.message, formula };
+    if (!p.eof()) {
+      return { error: true, message: "公式末尾还有多余内容。检查是不是多了逗号、括号或运算符。", formula };
+    }
+    return { error: false, ast, formula };
+  }
+
+  function Parser(tokens, formula) {
+    this.tokens = tokens;
+    this.formula = formula;
+    this.i = 0;
+    this.error = false;
+    this.message = "";
+  }
+
+  Parser.prototype.peek = function (k) {
+    return this.tokens[this.i + (k || 0)] || null;
+  };
+  Parser.prototype.eof = function () {
+    return this.i >= this.tokens.length;
+  };
+  Parser.prototype.fail = function (message) {
+    if (!this.error) {
+      this.error = true;
+      this.message = message;
+    }
+    return { type: "num", v: 0, start: 0, end: 0, bad: true };
+  };
+  Parser.prototype.consume = function () {
+    return this.tokens[this.i++] || null;
+  };
+  Parser.prototype.expect = function (type, message) {
+    const t = this.peek();
+    if (!t || t.type !== type) return this.fail(message);
+    return this.consume();
+  };
+
+  Parser.prototype.parseExpr = function () {
+    return this.parseCompare();
+  };
+
+  Parser.prototype.parseCompare = function () {
+    let left = this.parseConcat();
+    while (this.peek() && this.peek().type === "op" && ["=", "<>", "<", ">", "<=", ">="].includes(this.peek().v)) {
+      const op = this.consume();
+      const right = this.parseConcat();
+      left = { type: "binary", op: op.v, l: left, r: right, start: left.start, end: right.end };
+    }
+    return left;
+  };
+
+  Parser.prototype.parseConcat = function () {
+    let left = this.parseAdd();
+    while (this.peek() && this.peek().type === "op" && this.peek().v === "&") {
+      this.consume();
+      const right = this.parseAdd();
+      left = { type: "binary", op: "&", l: left, r: right, start: left.start, end: right.end };
+    }
+    return left;
+  };
+
+  Parser.prototype.parseAdd = function () {
+    let left = this.parseMul();
+    while (this.peek() && this.peek().type === "op" && (this.peek().v === "+" || this.peek().v === "-")) {
+      const op = this.consume();
+      const right = this.parseMul();
+      left = { type: "binary", op: op.v, l: left, r: right, start: left.start, end: right.end };
+    }
+    return left;
+  };
+
+  Parser.prototype.parseMul = function () {
+    let left = this.parsePow();
+    while (this.peek() && this.peek().type === "op" && (this.peek().v === "*" || this.peek().v === "/")) {
+      const op = this.consume();
+      const right = this.parsePow();
+      left = { type: "binary", op: op.v, l: left, r: right, start: left.start, end: right.end };
+    }
+    return left;
+  };
+
+  Parser.prototype.parsePow = function () {
+    const left = this.parseUnary();
+    if (this.peek() && this.peek().type === "op" && this.peek().v === "^") {
+      this.consume();
+      const right = this.parsePow();
+      return { type: "binary", op: "^", l: left, r: right, start: left.start, end: right.end };
+    }
+    return left;
+  };
+
+  Parser.prototype.parseUnary = function () {
+    const t = this.peek();
+    if (t && t.type === "op" && (t.v === "-" || t.v === "+")) {
+      this.consume();
+      const expr = this.parseUnary();
+      if (t.v === "+") return expr;
+      return { type: "unary", op: "-", expr, start: t.start, end: expr.end };
+    }
+    return this.parsePostfix();
+  };
+
+  Parser.prototype.parsePostfix = function () {
+    let node = this.parsePrimary();
+    if (this.peek() && this.peek().type === "percent") {
+      const t = this.consume();
+      node = { type: "percent", expr: node, start: node.start, end: t.end };
+    }
+    return node;
+  };
+
+  Parser.prototype.parsePrimary = function () {
+    const t = this.peek();
+    if (!t) return this.fail("公式在这里突然结束了。可能少写了参数、单元格或右括号。");
+    if (t.type === "lparen") {
+      this.consume();
+      if (this.peek() && this.peek().type === "rparen") return this.fail("括号里是空的。");
+      const expr = this.parseExpr();
+      const rp = this.expect("rparen", "括号没有成对闭合。数一数左括号和右括号是否一样多。");
+      return { type: "group", expr, start: t.start, end: rp.end || t.end };
+    }
+    if (t.type === "rparen") return this.fail("多了一个右括号。先写左括号，或删掉这个右括号。");
+    if (t.type === "comma") return this.fail("逗号后面缺了参数。");
+    if (t.type === "num") {
+      this.consume();
+      return { type: "num", v: t.v, start: t.start, end: t.end };
+    }
+    if (t.type === "str") {
+      this.consume();
+      return { type: "str", v: t.v, start: t.start, end: t.end };
+    }
+    if (t.type === "cell") return this.parseRefOrRange(null, t.start);
+    if (t.type === "sheet") {
+      this.consume();
+      this.expect("bang", "工作表名称后面要写感叹号，例如 考勤!B2。");
+      return this.parseRefOrRange(t.v, t.start);
+    }
+    if (t.type === "ident") {
+      const next = this.peek(1);
+      if (next && next.type === "bang") {
+        this.consume();
+        this.consume();
+        return this.parseRefOrRange(t.v, t.start);
+      }
+      if (next && next.type === "lparen") return this.parseCall();
+      this.consume();
+      if (/^true$/i.test(t.v)) return { type: "bool", v: true, start: t.start, end: t.end };
+      if (/^false$/i.test(t.v)) return { type: "bool", v: false, start: t.start, end: t.end };
+      return this.fail("无法识别的名称「" + t.v + "」。函数名要带括号，单元格要像 A1 这样写。");
+    }
+    if (t.type === "bang") return this.fail("感叹号用在工作表名后面，例如 考勤!B2。");
+    return this.fail("这里缺了数字、文本、单元格或函数。");
+  };
+
+  Parser.prototype.parseCall = function () {
+    const nameTok = this.consume();
+    this.consume();
+    const args = [];
+    if (this.peek() && this.peek().type === "rparen") {
+      const rp = this.consume();
+      return { type: "call", name: nameTok.v.toUpperCase(), args, start: nameTok.start, end: rp.end };
+    }
+    while (!this.error) {
+      if (this.eof()) return this.fail("括号没有成对闭合。函数 " + nameTok.v.toUpperCase() + " 少了右括号。");
+      if (this.peek().type === "comma") return this.fail("逗号后面缺了参数。");
+      if (this.peek().type === "rparen") return this.fail("逗号后面缺了参数。");
+      args.push(this.parseExpr());
+      if (this.error) return args[args.length - 1];
+      if (this.peek() && this.peek().type === "comma") {
+        this.consume();
+        if (!this.peek()) return this.fail("括号没有成对闭合。函数 " + nameTok.v.toUpperCase() + " 少了右括号。");
+        continue;
+      }
+      break;
+    }
+    const rp = this.expect("rparen", "括号没有成对闭合。函数 " + nameTok.v.toUpperCase() + " 少了右括号。");
+    return { type: "call", name: nameTok.v.toUpperCase(), args, start: nameTok.start, end: rp.end || nameTok.end };
+  };
+
+  Parser.prototype.parseRefOrRange = function (sheetName, startHint) {
+    const a = this.parseOneRef(sheetName, startHint);
+    if (this.peek() && this.peek().type === "colon") {
+      this.consume();
+      let sheet2 = null;
+      let start2 = this.peek() ? this.peek().start : a.start;
+      if (this.peek() && this.peek().type === "sheet") {
+        const s = this.consume();
+        this.expect("bang", "工作表名称后面要写感叹号。");
+        sheet2 = s.v;
+        start2 = s.start;
+      } else if (this.peek() && this.peek().type === "ident" && this.peek(1) && this.peek(1).type === "bang") {
+        const s = this.consume();
+        this.consume();
+        sheet2 = s.v;
+        start2 = s.start;
+      }
+      const b = this.parseOneRef(sheet2, start2);
+      if (!a.sheet && b.sheet) a.sheet = b.sheet;
+      if (!b.sheet && a.sheet) b.sheet = a.sheet;
+      return { type: "range", a, b, start: a.start, end: b.end };
+    }
+    return a;
+  };
+
+  Parser.prototype.parseOneRef = function (sheetName, startHint) {
+    const t = this.peek();
+    if (!t || t.type !== "cell") return this.fail("这里应该是单元格，例如 B2 或 $H$2。");
+    this.consume();
+    return {
+      type: "ref",
+      sheet: sheetName || null,
+      col: colToNum(t.v.col),
+      row: t.v.row,
+      absCol: t.v.absCol,
+      absRow: t.v.absRow,
+      start: startHint == null ? t.start : startHint,
+      end: t.end,
+    };
+  };
+
+  function shiftAst(node, dRow, dCol) {
+    if (!node || typeof node !== "object") return node;
+    switch (node.type) {
+      case "num":
+      case "str":
+      case "bool":
+        return { ...node };
+      case "ref": {
+        const col = node.absCol ? node.col : node.col + dCol;
+        const row = node.absRow ? node.row : node.row + dRow;
+        return { ...node, col, row };
+      }
+      case "range":
+        return { ...node, a: shiftAst(node.a, dRow, dCol), b: shiftAst(node.b, dRow, dCol) };
+      case "call":
+        return { ...node, args: node.args.map((a) => shiftAst(a, dRow, dCol)) };
+      case "unary":
+      case "percent":
+      case "group":
+        return { ...node, expr: shiftAst(node.expr, dRow, dCol) };
+      case "binary":
+        return { ...node, l: shiftAst(node.l, dRow, dCol), r: shiftAst(node.r, dRow, dCol) };
+      default:
+        return { ...node };
+    }
+  }
+
+  function arityMessage(name, n, min, max) {
+    if (min === max) return "函数 " + name + " 需要 " + min + " 个参数，你写了 " + n + " 个。";
+    return "函数 " + name + " 需要 " + min + " 到 " + max + " 个参数，你写了 " + n + " 个。";
+  }
+
+  function getCellValue(workbook, sheet, col, row, stack) {
+    if (!workbook[sheet]) return err("#REF!", "没有名为「" + sheet + "」的工作表。可用：考勤、销售、财务。");
+    if (row < 1 || col < 1 || row > 200 || col > 40) return err("#REF!", "单元格引用超出了表格范围。");
+    const rec = workbook[sheet][addr(col, row)];
+    if (!rec) return null;
+    if (rec.f) {
+      const key = sheet + "!" + addr(col, row);
+      if (stack.has(key)) return err("#REF!", "公式循环引用了自己，计算停下来了。");
+      if (stack.size > 64) return err("#REF!", "公式引用链太深了。");
+      if (rec._memoCycle === workbook._cycle && Object.prototype.hasOwnProperty.call(rec, "_memo")) return rec._memo;
+      stack.add(key);
+      const sub = evaluateAst(parseFormula(rec.f), sheet, workbook, stack, false);
+      stack.delete(key);
+      const val = sub.error ? err(sub.code || "#VALUE!", sub.message) : sub.value;
+      rec._memo = val;
+      rec._memoCycle = workbook._cycle;
+      return val;
+    }
+    return rec.v == null ? null : rec.v;
+  }
+
+  function resolveRef(node, ctx) {
+    const sheet = node.sheet || ctx.sheet;
+    if (!sheet) return err("#REF!", "这个单元格没有指明工作表。");
+    if (node.row < 1 || node.col < 1) return err("#REF!", "单元格引用被挪出表格了。相对引用向下填充时，检查有没有漏写 $。");
+    return { sheet, col: node.col, row: node.row };
+  }
+
+  function isBlank(v) {
+    return v == null || v === "";
+  }
+
+  function cmpKind(v) {
+    if (isBlank(v)) return { t: "blank" };
+    if (typeof v === "number") return { t: "num", v };
+    if (typeof v === "boolean") return { t: "bool", v: v ? 1 : 0 };
+    if (typeof v === "string") {
+      const n = v.trim();
+      if (n !== "" && /^-?\d+(\.\d+)?$/.test(n)) return { t: "numstr", v: Number(n), raw: v };
+      return { t: "str", v: v.toLowerCase(), raw: v };
+    }
+    return { t: "str", v: String(v).toLowerCase(), raw: String(v) };
+  }
+
+  function compareValues(a, b) {
+    if (isErr(a)) return a;
+    if (isErr(b)) return b;
+    const ka = cmpKind(a);
+    const kb = cmpKind(b);
+    if (ka.t === "blank" && kb.t === "blank") return 0;
+    if (ka.t === "blank" && kb.t === "num") return -kb.v === 0 ? 0 : kb.v > 0 ? -1 : 1;
+    if (kb.t === "blank" && ka.t === "num") return ka.v === 0 ? 0 : ka.v > 0 ? 1 : -1;
+    if ((ka.t === "num" || ka.t === "numstr" || ka.t === "bool") && (kb.t === "num" || kb.t === "numstr" || kb.t === "bool")) {
+      const d = ka.v - kb.v;
+      return d === 0 ? 0 : d > 0 ? 1 : -1;
+    }
+    if (ka.t === "blank" && kb.t === "str") return kb.v === "" ? 0 : -1;
+    if (kb.t === "blank" && ka.t === "str") return ka.v === "" ? 0 : 1;
+    const sa = ka.t === "blank" ? "" : String(ka.raw != null ? ka.raw : ka.v).toLowerCase();
+    const sb = kb.t === "blank" ? "" : String(kb.raw != null ? kb.raw : kb.v).toLowerCase();
+    if (sa === sb) return 0;
+    return sa > sb ? 1 : -1;
+  }
+
+  function applyCompare(op, a, b) {
+    const c = compareValues(a, b);
+    if (isErr(c)) return c;
+    if (op === "=") return c === 0;
+    if (op === "<>") return c !== 0;
+    if (op === "<") return c < 0;
+    if (op === ">") return c > 0;
+    if (op === "<=") return c <= 0;
+    if (op === ">=") return c >= 0;
+    return err("#VALUE!", "不支持这个比较。");
+  }
+
+  function equalsLooseBlank(a, b) {
+    const c = compareValues(a, b);
+    if (isErr(c)) return c;
+    if (c === 0) return true;
+    if (isBlank(a) && b === "") return true;
+    if (isBlank(b) && a === "") return true;
+    if (isBlank(a) && b === 0) return true;
+    if (isBlank(b) && a === 0) return true;
+    return false;
+  }
+
+  function toNum(v) {
+    if (isErr(v)) return v;
+    if (typeof v === "number") return v;
+    if (typeof v === "boolean") return v ? 1 : 0;
+    if (isBlank(v)) return 0;
+    if (typeof v === "string" && v.trim() !== "" && /^-?\d+(\.\d+)?([eE][+-]?\d+)?$/.test(v.trim())) return Number(v.trim());
+    return err("#VALUE!", "这里需要数字，但遇到了文本「" + formatValue(v) + "」。");
+  }
+
+  function toText(v) {
+    if (isErr(v)) return v;
+    if (isBlank(v)) return "";
+    if (typeof v === "boolean") return v ? "TRUE" : "FALSE";
+    if (typeof v === "number") return formatValue(v);
+    return String(v);
+  }
+
+  function isTruthy(v) {
+    if (isErr(v)) return v;
+    if (typeof v === "boolean") return v;
+    if (typeof v === "number") return v !== 0;
+    if (isBlank(v)) return false;
+    return err("#VALUE!", "判断条件需要是 TRUE/FALSE 或数字，不能是文本。");
+  }
+
+  function eachCell(range, workbook, stack, fn) {
+    if (!range || range.kind !== "range") return err("#VALUE!", "这里需要一个单元格区域，例如 H2:H13。");
+    for (let r = range.r1; r <= range.r2; r++) {
+      for (let c = range.c1; c <= range.c2; c++) {
+        const v = getCellValue(workbook, range.sheet, c, r, stack);
+        if (isErr(v)) return v;
+        const stop = fn(v, r, c);
+        if (stop) return stop;
+      }
+    }
+    return null;
+  }
+
+  function rangeSize(range) {
+    return { rows: range.r2 - range.r1 + 1, cols: range.c2 - range.c1 + 1 };
+  }
+
+  function sameShape(a, b) {
+    const sa = rangeSize(a);
+    const sb = rangeSize(b);
+    return sa.rows === sb.rows && sa.cols === sb.cols;
+  }
+
+  function wildcardToRegExp(pattern) {
+    let src = "^";
+    for (let i = 0; i < pattern.length; i++) {
+      const c = pattern[i];
+      if (c === "~" && (pattern[i + 1] === "*" || pattern[i + 1] === "?" || pattern[i + 1] === "~")) {
+        src += pattern[++i].replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+        continue;
+      }
+      if (c === "*") src += ".*";
+      else if (c === "?") src += ".";
+      else src += c.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    }
+    return new RegExp(src + "$", "i");
+  }
+
+  function matchCriteria(value, criteria) {
+    if (isErr(criteria)) return criteria;
+    if (typeof criteria === "number" || typeof criteria === "boolean") {
+      const c = compareValues(value, criteria);
+      return isErr(c) ? c : c === 0;
+    }
+    const text = String(criteria);
+    const m = /^(<=|>=|<>|=|<|>)(.*)$/.exec(text);
+    if (m && m[1]) {
+      let rhs = m[2];
+      if (rhs === "") rhs = "";
+      else if (/^-?\d+(\.\d+)?$/.test(rhs.trim())) rhs = Number(rhs.trim());
+      else if (/^true$/i.test(rhs)) rhs = true;
+      else if (/^false$/i.test(rhs)) rhs = false;
+      const c = applyCompare(m[1], value, rhs);
+      return c;
+    }
+    if (text.includes("*") || text.includes("?")) {
+      const s = isBlank(value) ? "" : String(value);
+      return wildcardToRegExp(text).test(s);
+    }
+    if (/^-?\d+(\.\d+)?$/.test(text.trim())) {
+      const c = compareValues(value, Number(text.trim()));
+      return isErr(c) ? c : c === 0;
+    }
+    const c = compareValues(value, text);
+    return isErr(c) ? c : c === 0;
+  }
+
+  function exactLookupEqual(cell, lookup) {
+    if (typeof lookup === "number") {
+      if (typeof cell === "number") return Math.abs(cell - lookup) < 1e-9;
+      return false;
+    }
+    if (typeof lookup === "boolean") return cell === lookup;
+    if (isBlank(lookup)) return isBlank(cell);
+    if (typeof lookup === "string") {
+      if (typeof cell !== "string") return false;
+      return cell.toLowerCase() === lookup.toLowerCase();
+    }
+    return cell === lookup;
+  }
+
+  function flattenScalars(arg, fromRange, out) {
+    if (isErr(arg)) return arg;
+    if (arg && arg.kind === "range") return err("#VALUE!", "内部错误：区域应先展开。");
+    out.push({ v: arg, fromRange: !!fromRange });
+    return null;
+  }
+
+  function collectArgs(args, workbook, stack) {
+    const out = [];
+    for (const arg of args) {
+      if (arg && arg.kind === "range") {
+        const bad = eachCell(arg, workbook, stack, (v) => {
+          out.push({ v, fromRange: true });
+          return null;
+        });
+        if (isErr(bad)) return bad;
+      } else {
+        const bad = flattenScalars(arg, false, out);
+        if (bad) return bad;
+      }
+    }
+    return out;
+  }
+
+  function sumValues(items) {
+    let total = 0;
+    let n = 0;
+    for (const item of items) {
+      const v = item.v;
+      if (isErr(v)) return v;
+      if (typeof v === "number") {
+        total += v;
+        n++;
+        continue;
+      }
+      if (!item.fromRange) {
+        if (typeof v === "boolean") {
+          total += v ? 1 : 0;
+          n++;
+        } else if (typeof v === "string" && v.trim() !== "" && /^-?\d+(\.\d+)?$/.test(v.trim())) {
+          total += Number(v.trim());
+          n++;
+        } else if (!isBlank(v)) {
+          return err("#VALUE!", "SUM 遇到了无法相加的文本。");
+        }
+      }
+    }
+    return { total, n };
+  }
+
+  function countNumbers(items) {
+    let n = 0;
+    for (const item of items) {
+      if (isErr(item.v)) return item.v;
+      if (typeof item.v === "number") n++;
+      else if (!item.fromRange && typeof item.v === "string" && /^-?\d+(\.\d+)?$/.test(item.v.trim())) n++;
+    }
+    return n;
+  }
+
+  function countNonEmpty(items) {
+    let n = 0;
+    for (const item of items) {
+      if (isErr(item.v)) return item.v;
+      if (!isBlank(item.v)) n++;
+    }
+    return n;
+  }
+
+  function requireRange(v, label) {
+    if (!v || v.kind !== "range") return err("#VALUE!", (label || "这个参数") + "需要是单元格区域，例如 A2:A13，不能是单个结果。");
+    return null;
+  }
+
+  function textOf(v) {
+    const t = toText(v);
+    return t;
+  }
+
+  function formatTextNumber(value, fmt) {
+    const n = toNum(value);
+    if (isErr(n)) return n;
+    if (fmt.includes("%")) {
+      const dec = ((fmt.split("%")[0].split(".")[1] || "").match(/0/g) || []).length;
+      return (n * 100).toFixed(dec) + "%";
+    }
+    const hasComma = fmt.includes(",");
+    const dec = ((fmt.split(".")[1] || "").match(/0/g) || []).length;
+    let s = n.toFixed(dec);
+    if (hasComma) {
+      const parts = s.split(".");
+      parts[0] = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+      s = parts.join(".");
+    }
+    return s;
+  }
+
+  function formatDateText(serial, fmt) {
+    const p = serialToParts(serial);
+    let out = fmt;
+    out = out.replace(/yyyy/gi, String(p.y));
+    out = out.replace(/yy/gi, String(p.y).slice(-2));
+    out = out.replace(/dd/gi, String(p.d).padStart(2, "0"));
+    out = out.replace(/d/gi, String(p.d));
+    out = out.replace(/mm/gi, String(p.m).padStart(2, "0"));
+    out = out.replace(/m/gi, String(p.m));
+    return out;
+  }
+
+  function datedif(start, end, unitRaw) {
+    const s = toDateSerial(start);
+    if (isErr(s)) return s;
+    const e = toDateSerial(end);
+    if (isErr(e)) return e;
+    if (e < s) return err("#NUM!", "结束日期比开始日期还早，DATEDIF 无法计算。");
+    const unit = String(unitRaw == null ? "" : unitRaw).trim().toUpperCase();
+    const a = serialToParts(s);
+    const b = serialToParts(e);
+    if (unit === "D") return e - s;
+    if (unit === "Y") {
+      let y = b.y - a.y;
+      if (b.m < a.m || (b.m === a.m && b.d < a.d)) y--;
+      return y;
+    }
+    if (unit === "M") {
+      let m = (b.y - a.y) * 12 + (b.m - a.m);
+      if (b.d < a.d) m--;
+      return m;
+    }
+    if (unit === "YM") {
+      let m = b.m - a.m;
+      if (b.d < a.d) m--;
+      if (m < 0) m += 12;
+      return m;
+    }
+    if (unit === "MD") {
+      if (b.d >= a.d) return b.d - a.d;
+      const prevDays = new Date(Date.UTC(b.y, b.m - 1, 0)).getUTCDate();
+      return prevDays - a.d + b.d;
+    }
+    if (unit === "YD") {
+      let startMs = Date.UTC(b.y, a.m - 1, a.d);
+      const endMs = Date.UTC(b.y, b.m - 1, b.d);
+      if (endMs < startMs) startMs = Date.UTC(b.y - 1, a.m - 1, a.d);
+      return Math.round((endMs - startMs) / 86400000);
+    }
+    return err("#NUM!", "DATEDIF 的单位只能是 Y、M、D、YM、YD、MD。");
+  }
+
+  function evalFunctions(name, args, ctx) {
+    const wb = ctx.workbook;
+    const stack = ctx.stack;
+    if (name === "SUM" || name === "AVERAGE") {
+      const items = collectArgs(args, wb, stack);
+      if (isErr(items)) return items;
+      const summed = sumValues(items);
+      if (isErr(summed)) return summed;
+      if (name === "SUM") return summed.total;
+      if (summed.n === 0) return err("#DIV/0!", "AVERAGE 区域内没有数字，不能求平均。");
+      return summed.total / summed.n;
+    }
+    if (name === "COUNT") {
+      const items = collectArgs(args, wb, stack);
+      if (isErr(items)) return items;
+      return countNumbers(items);
+    }
+    if (name === "COUNTA") {
+      const items = collectArgs(args, wb, stack);
+      if (isErr(items)) return items;
+      return countNonEmpty(items);
+    }
+    if (name === "COUNTIF") {
+      const bad = requireRange(args[0], "COUNTIF 的第一个参数");
+      if (bad) return bad;
+      let n = 0;
+      const stop = eachCell(args[0], wb, stack, (v) => {
+        const ok = matchCriteria(v, args[1]);
+        if (isErr(ok)) return ok;
+        if (ok) n++;
+        return null;
+      });
+      if (isErr(stop)) return stop;
+      return n;
+    }
+    if (name === "SUMIF") {
+      const bad = requireRange(args[0], "SUMIF 的第一个参数");
+      if (bad) return bad;
+      const sumRange = args.length === 3 ? args[2] : args[0];
+      const bad2 = requireRange(sumRange, "SUMIF 的求和区域");
+      if (bad2) return bad2;
+      if (!sameShape(args[0], sumRange)) return err("#VALUE!", "SUMIF 的条件区域和求和区域要一样大。");
+      let total = 0;
+      let i = 0;
+      const cells = [];
+      const stop = eachCell(args[0], wb, stack, (v) => {
+        cells.push(v);
+        return null;
+      });
+      if (isErr(stop)) return stop;
+      const sums = [];
+      const stop2 = eachCell(sumRange, wb, stack, (v) => {
+        sums.push(v);
+        return null;
+      });
+      if (isErr(stop2)) return stop2;
+      for (i = 0; i < cells.length; i++) {
+        const ok = matchCriteria(cells[i], args[1]);
+        if (isErr(ok)) return ok;
+        if (ok && typeof sums[i] === "number") total += sums[i];
+      }
+      return total;
+    }
+    if (name === "SUMIFS") {
+      if (args.length % 2 !== 1) return err("#VALUE!", "SUMIFS 从第 2 个参数起必须成对：条件区域、条件。你少写了条件或条件区域。");
+      const bad = requireRange(args[0], "SUMIFS 的求和区域");
+      if (bad) return bad;
+      const pairs = [];
+      for (let i = 1; i < args.length; i += 2) {
+        const rb = requireRange(args[i], "SUMIFS 的条件区域");
+        if (rb) return rb;
+        if (!sameShape(args[0], args[i])) return err("#VALUE!", "SUMIFS 的每个条件区域都要和求和区域一样大。");
+        pairs.push([args[i], args[i + 1]]);
+      }
+      const sums = [];
+      const stop = eachCell(args[0], wb, stack, (v) => {
+        sums.push(v);
+        return null;
+      });
+      if (isErr(stop)) return stop;
+      const flags = sums.map(() => true);
+      for (const pair of pairs) {
+        let idx = 0;
+        const stopP = eachCell(pair[0], wb, stack, (v) => {
+          const ok = matchCriteria(v, pair[1]);
+          if (isErr(ok)) return ok;
+          flags[idx] = flags[idx] && ok;
+          idx++;
+          return null;
+        });
+        if (isErr(stopP)) return stopP;
+      }
+      let total = 0;
+      for (let i = 0; i < sums.length; i++) if (flags[i] && typeof sums[i] === "number") total += sums[i];
+      return total;
+    }
+    if (name === "AND" || name === "OR") {
+      const items = collectArgs(args, wb, stack);
+      if (isErr(items)) return items;
+      let seen = 0;
+      let acc = name === "AND";
+      for (const item of items) {
+        const v = item.v;
+        if (isErr(v)) return v;
+        if (item.fromRange && typeof v !== "number" && typeof v !== "boolean") continue;
+        const t = isTruthy(v);
+        if (isErr(t)) {
+          if (item.fromRange) continue;
+          return t;
+        }
+        seen++;
+        if (name === "AND") acc = acc && t;
+        else acc = acc || t;
+      }
+      if (seen === 0) return err("#VALUE!", name + " 里没有可以判断真假的值。");
+      return acc;
+    }
+    if (name === "LEFT" || name === "RIGHT" || name === "MID") {
+      const text = textOf(args[0]);
+      if (isErr(text)) return text;
+      if (name === "MID") {
+        const start = toNum(args[1]);
+        if (isErr(start)) return start;
+        const len = toNum(args[2]);
+        if (isErr(len)) return len;
+        if (start < 1 || len < 0) return err("#VALUE!", "MID 的起始位置从 1 开始，长度不能是负数。");
+        return [...text].slice(Math.floor(start) - 1, Math.floor(start) - 1 + Math.floor(len)).join("");
+      }
+      const n = args.length === 2 ? toNum(args[1]) : 1;
+      if (isErr(n)) return n;
+      if (n < 0) return err("#VALUE!", name + " 的字符数不能是负数。");
+      const chars = [...text];
+      const k = Math.floor(n);
+      return name === "LEFT" ? chars.slice(0, k).join("") : chars.slice(Math.max(0, chars.length - k)).join("");
+    }
+    if (name === "LEN") {
+      const text = textOf(args[0]);
+      if (isErr(text)) return text;
+      return [...text].length;
+    }
+    if (name === "TRIM") {
+      const text = textOf(args[0]);
+      if (isErr(text)) return text;
+      return text.replace(/^\u0020+|\u0020+$/g, "").replace(/\u0020{2,}/g, " ");
+    }
+    if (name === "CONCAT") {
+      const items = collectArgs(args, wb, stack);
+      if (isErr(items)) return items;
+      let s = "";
+      for (const item of items) {
+        const t = toText(item.v);
+        if (isErr(t)) return t;
+        s += t;
+      }
+      return s;
+    }
+    if (name === "TEXT") {
+      const fmt = toText(args[1]);
+      if (isErr(fmt)) return fmt;
+      if (/y|d/i.test(fmt) && /m/i.test(fmt)) {
+        const serial = toDateSerial(args[0]);
+        if (isErr(serial)) return serial;
+        return formatDateText(serial, fmt);
+      }
+      return formatTextNumber(args[0], fmt);
+    }
+    if (name === "DATE") {
+      const y = toNum(args[0]);
+      if (isErr(y)) return y;
+      const m = toNum(args[1]);
+      if (isErr(m)) return m;
+      const d = toNum(args[2]);
+      if (isErr(d)) return d;
+      const dt = new Date(Date.UTC(Math.floor(y), Math.floor(m) - 1, Math.floor(d)));
+      if (Number.isNaN(dt.getTime())) return err("#NUM!", "DATE 的年月日组合不成立。");
+      return dateToSerial(dt.getUTCFullYear(), dt.getUTCMonth() + 1, dt.getUTCDate());
+    }
+    if (name === "DATEDIF") {
+      const unit = toText(args[2]);
+      if (isErr(unit)) return unit;
+      return datedif(args[0], args[1], unit);
+    }
+    if (name === "VLOOKUP") {
+      const bad = requireRange(args[1], "VLOOKUP 的查找表");
+      if (bad) return bad;
+      const colIndex = toNum(args[2]);
+      if (isErr(colIndex)) return colIndex;
+      const col = Math.floor(colIndex);
+      if (col < 1) return err("#VALUE!", "VLOOKUP 的列序号从 1 开始。");
+      const width = args[1].c2 - args[1].c1 + 1;
+      if (col > width) return err("#REF!", "VLOOKUP 的列序号超过了查找表的列数。");
+      let approx = true;
+      if (args.length === 4) {
+        const flag = isTruthy(args[3]);
+        if (isErr(flag)) return flag;
+        approx = flag;
+      }
+      let bestRow = null;
+      for (let r = args[1].r1; r <= args[1].r2; r++) {
+        const cell = getCellValue(wb, args[1].sheet, args[1].c1, r, stack);
+        if (isErr(cell)) return cell;
+        if (!approx) {
+          if (exactLookupEqual(cell, args[0])) {
+            return getCellValue(wb, args[1].sheet, args[1].c1 + col - 1, r, stack);
+          }
+        } else {
+          const c = compareValues(cell, args[0]);
+          if (isErr(c)) return c;
+          if (c <= 0) bestRow = r;
+          else break;
+        }
+      }
+      if (!approx || bestRow == null) return err("#N/A", "VLOOKUP 没有找到匹配项。精确查找请把第四个参数写成 FALSE。");
+      return getCellValue(wb, args[1].sheet, args[1].c1 + col - 1, bestRow, stack);
+    }
+    if (name === "INDEX") {
+      const bad = requireRange(args[0], "INDEX 的区域");
+      if (bad) return bad;
+      const range = args[0];
+      const rows = range.r2 - range.r1 + 1;
+      const cols = range.c2 - range.c1 + 1;
+      let rowNum = toNum(args[1]);
+      if (isErr(rowNum)) return rowNum;
+      rowNum = Math.floor(rowNum);
+      let colNum = args.length === 3 ? toNum(args[2]) : null;
+      if (isErr(colNum)) return colNum;
+      if (colNum != null) colNum = Math.floor(colNum);
+      if (args.length === 2) {
+        if (cols === 1) colNum = rowNum === 0 ? 0 : 1;
+        else if (rows === 1) {
+          colNum = rowNum;
+          rowNum = 1;
+        } else return err("#REF!", "二维区域用 INDEX 时，要同时写行号和列号。");
+      }
+      if (rowNum === 0 || colNum === 0) return err("#VALUE!", "本靶场的 INDEX 暂不返回整行或整列，请写明确的行号和列号。");
+      if (rowNum < 1 || colNum < 1 || rowNum > rows || colNum > cols) return err("#REF!", "INDEX 的行号或列号超出了区域。");
+      return getCellValue(wb, range.sheet, range.c1 + colNum - 1, range.r1 + rowNum - 1, stack);
+    }
+    if (name === "MATCH") {
+      const bad = requireRange(args[1], "MATCH 的查找区域");
+      if (bad) return bad;
+      const rows = args[1].r2 - args[1].r1 + 1;
+      const cols = args[1].c2 - args[1].c1 + 1;
+      if (rows > 1 && cols > 1) return err("#N/A", "MATCH 的查找区域要是单行或单列。");
+      let mode = 1;
+      if (args.length === 3) {
+        const m = toNum(args[2]);
+        if (isErr(m)) return m;
+        mode = Math.floor(m);
+      }
+      if (![0, 1, -1].includes(mode)) return err("#VALUE!", "MATCH 的匹配方式只能是 0、1 或 -1。");
+      const values = [];
+      const stop = eachCell(args[1], wb, stack, (v) => {
+        values.push(v);
+        return null;
+      });
+      if (isErr(stop)) return stop;
+      if (mode === 0) {
+        for (let i = 0; i < values.length; i++) if (exactLookupEqual(values[i], args[0])) return i + 1;
+        return err("#N/A", "MATCH 没有找到完全相同的值。精确查找第三个参数要写 0。");
+      }
+      let best = -1;
+      for (let i = 0; i < values.length; i++) {
+        const c = compareValues(values[i], args[0]);
+        if (isErr(c)) return c;
+        if (mode === 1) {
+          if (c <= 0) best = i;
+          else break;
+        } else if (c >= 0) best = i;
+        else break;
+      }
+      if (best < 0) return err("#N/A", "MATCH 没有找到符合近似条件的位置。");
+      return best + 1;
+    }
+    if (name === "XLOOKUP") {
+      const bad1 = requireRange(args[1], "XLOOKUP 的查找区域");
+      if (bad1) return bad1;
+      const bad2 = requireRange(args[2], "XLOOKUP 的返回区域");
+      if (bad2) return bad2;
+      const lr = args[1];
+      const rr = args[2];
+      const lrows = lr.r2 - lr.r1 + 1;
+      const lcols = lr.c2 - lr.c1 + 1;
+      if (lrows > 1 && lcols > 1) return err("#VALUE!", "XLOOKUP 的查找区域要是单行或单列。");
+      const lookupValues = [];
+      const stop = eachCell(lr, wb, stack, (v) => {
+        lookupValues.push(v);
+        return null;
+      });
+      if (isErr(stop)) return stop;
+      let matchMode = 0;
+      if (args.length >= 5 && args[4] != null) {
+        const m = toNum(args[4]);
+        if (isErr(m)) return m;
+        matchMode = Math.floor(m);
+      }
+      let searchMode = 1;
+      if (args.length >= 6 && args[5] != null) {
+        const m = toNum(args[5]);
+        if (isErr(m)) return m;
+        searchMode = Math.floor(m);
+      }
+      const order = [];
+      for (let i = 0; i < lookupValues.length; i++) order.push(i);
+      if (searchMode === -1) order.reverse();
+      let found = -1;
+      if (matchMode === 0) {
+        for (const i of order) if (exactLookupEqual(lookupValues[i], args[0])) { found = i; break; }
+      } else if (matchMode === 2) {
+        const pat = toText(args[0]);
+        if (isErr(pat)) return pat;
+        const re = wildcardToRegExp(pat);
+        for (const i of order) {
+          if (typeof lookupValues[i] === "string" && re.test(lookupValues[i])) { found = i; break; }
+        }
+      } else if (matchMode === -1 || matchMode === 1) {
+        let best = -1;
+        let bestCmp = null;
+        for (const i of order) {
+          const c = compareValues(lookupValues[i], args[0]);
+          if (isErr(c)) return c;
+          if (c === 0) { best = i; break; }
+          if (matchMode === -1 && c < 0 && (bestCmp == null || c > bestCmp)) {
+            best = i;
+            bestCmp = c;
+          }
+          if (matchMode === 1 && c > 0 && (bestCmp == null || c < bestCmp)) {
+            best = i;
+            bestCmp = c;
+          }
+        }
+        found = best;
+      } else return err("#VALUE!", "XLOOKUP 的匹配模式只能是 0、-1、1 或 2。");
+      if (found < 0) {
+        if (args.length >= 4) return args[3];
+        return err("#N/A", "XLOOKUP 没有找到匹配项。可以给第四个参数写上找不到时显示的内容。");
+      }
+      const vertical = lrows >= lcols;
+      if (vertical) {
+        const row = rr.r1 + found;
+        if (row > rr.r2) return err("#REF!", "XLOOKUP 的返回区域比查找区域短，对不上位置。");
+        if (rr.c1 === rr.c2) return getCellValue(wb, rr.sheet, rr.c1, row, stack);
+        return err("#VALUE!", "本靶场的 XLOOKUP 请让返回区域保持单列或单行。");
+      }
+      const col = rr.c1 + found;
+      if (col > rr.c2) return err("#REF!", "XLOOKUP 的返回区域比查找区域短，对不上位置。");
+      if (rr.r1 === rr.r2) return getCellValue(wb, rr.sheet, col, rr.r1, stack);
+      return err("#VALUE!", "本靶场的 XLOOKUP 请让返回区域保持单列或单行。");
+    }
+    return err("#NAME?", "不认识函数 " + name + "。本靶场支持：" + FN_LIST + "。");
+  }
+
+  function shouldStep(node) {
+    return node && (node.type === "ref" || node.type === "call" || node.type === "binary" || node.type === "unary" || node.type === "percent");
+  }
+
+  function rewrite(node, k) {
+    if (!node) return "";
+    if (node._step && node._step <= k && node.type !== "group" && node.type !== "range") return formatLiteral(node._value);
+    switch (node.type) {
+      case "group":
+        return "(" + rewrite(node.expr, k) + ")";
+      case "binary": {
+        const left = rewrite(node.l, k);
+        const right = rewrite(node.r, k);
+        const needLeft = node.l && node.l.type === "binary";
+        const needRight = node.r && (node.r.type === "binary" || node.r.type === "unary");
+        return (needLeft ? "(" + left + ")" : left) + node.op + (needRight ? "(" + right + ")" : right);
+      }
+      case "unary":
+        return "-" + (node.expr && node.expr.type === "binary" ? "(" + rewrite(node.expr, k) + ")" : rewrite(node.expr, k));
+      case "percent":
+        return rewrite(node.expr, k) + "%";
+      case "call":
+        return node.name + "(" + node.args.map((a) => rewrite(a, k)).join(",") + ")";
+      case "range":
+        return stringifyNode(node.a) + ":" + stringifyNode(node.b);
+      default:
+        return stringifyNode(node);
+    }
+  }
+
+  function stringifyNode(node) {
+    if (!node) return "";
+    switch (node.type) {
+      case "num":
+        return String(node.v);
+      case "str":
+        return '"' + String(node.v).replace(/"/g, '""') + '"';
+      case "bool":
+        return node.v ? "TRUE" : "FALSE";
+      case "ref": {
+        const sheet = node.sheet ? (/[^A-Za-z0-9_\u4e00-\u9fff]/.test(node.sheet) ? "'" + node.sheet + "'" : node.sheet) + "!" : "";
+        return sheet + (node.absCol ? "$" : "") + numToCol(node.col) + (node.absRow ? "$" : "") + node.row;
+      }
+      case "range":
+        return stringifyNode(node.a) + ":" + stringifyNode(node.b);
+      case "call":
+        return node.name + "(" + node.args.map(stringifyNode).join(",") + ")";
+      case "unary":
+        return "-" + stringifyNode(node.expr);
+      case "percent":
+        return stringifyNode(node.expr) + "%";
+      case "group":
+        return "(" + stringifyNode(node.expr) + ")";
+      case "binary":
+        return stringifyNode(node.l) + node.op + stringifyNode(node.r);
+      default:
+        return "";
+    }
+  }
+
+  function evalNode(node, ctx, trace) {
+    if (!node || node.bad) return err("#VALUE!", ctx.message || "公式没写完整。");
+    let value;
+    switch (node.type) {
+      case "num":
+        value = node.v;
+        break;
+      case "str":
+        value = node.v;
+        break;
+      case "bool":
+        value = node.v;
+        break;
+      case "group":
+        value = evalNode(node.expr, ctx, trace);
+        break;
+      case "unary": {
+        const inner = evalNode(node.expr, ctx, trace);
+        if (isErr(inner)) value = inner;
+        else {
+          const n = toNum(inner);
+          value = isErr(n) ? n : -n;
+        }
+        break;
+      }
+      case "percent": {
+        const inner = evalNode(node.expr, ctx, trace);
+        if (isErr(inner)) value = inner;
+        else {
+          const n = toNum(inner);
+          value = isErr(n) ? n : n / 100;
+        }
+        break;
+      }
+      case "binary": {
+        const l = evalNode(node.l, ctx, trace);
+        const r = evalNode(node.r, ctx, trace);
+        if (isErr(l)) value = l;
+        else if (isErr(r)) value = r;
+        else if (["=", "<>", "<", ">", "<=", ">="].includes(node.op)) {
+          if (node.op === "=" && (isBlank(l) || isBlank(r) || l === "" || r === "")) value = equalsLooseBlank(l, r);
+          else value = applyCompare(node.op, l, r);
+        } else if (node.op === "&") {
+          const lt = toText(l);
+          const rt = toText(r);
+          value = isErr(lt) ? lt : isErr(rt) ? rt : lt + rt;
+        } else {
+          const ln = toNum(l);
+          const rn = toNum(r);
+          if (isErr(ln)) value = ln;
+          else if (isErr(rn)) value = rn;
+          else if (node.op === "+") value = ln + rn;
+          else if (node.op === "-") value = ln - rn;
+          else if (node.op === "*") value = ln * rn;
+          else if (node.op === "/") value = rn === 0 ? err("#DIV/0!", "除数不能为 0。") : ln / rn;
+          else if (node.op === "^") value = Math.pow(ln, rn);
+          else value = err("#VALUE!", "不支持运算符 " + node.op + "。");
+        }
+        break;
+      }
+      case "ref": {
+        const resolved = resolveRef(node, ctx);
+        value = isErr(resolved) ? resolved : getCellValue(ctx.workbook, resolved.sheet, resolved.col, resolved.row, ctx.stack);
+        break;
+      }
+      case "range": {
+        const a = resolveRef(node.a, ctx);
+        if (isErr(a)) {
+          value = a;
+          break;
+        }
+        const b = resolveRef(node.b, ctx);
+        if (isErr(b)) {
+          value = b;
+          break;
+        }
+        if (a.sheet !== b.sheet) {
+          value = err("#VALUE!", "区域的两端不在同一张工作表。");
+          break;
+        }
+        value = {
+          kind: "range",
+          sheet: a.sheet,
+          r1: Math.min(a.row, b.row),
+          r2: Math.max(a.row, b.row),
+          c1: Math.min(a.col, b.col),
+          c2: Math.max(a.col, b.col),
+        };
+        break;
+      }
+      case "call": {
+        const spec = ARITY[node.name];
+        if (!spec) {
+          value = err("#NAME?", "不认识函数 " + node.name + "。本靶场支持：" + FN_LIST + "。");
+          break;
+        }
+        if (node.args.length < spec[0] || node.args.length > spec[1]) {
+          value = err("#VALUE!", arityMessage(node.name, node.args.length, spec[0], spec[1]));
+          break;
+        }
+        if (node.name === "IF") {
+          const cond = evalNode(node.args[0], ctx, trace);
+          if (isErr(cond)) value = cond;
+          else {
+            const flag = isTruthy(cond);
+            if (isErr(flag)) value = flag;
+            else if (flag) value = evalNode(node.args[1], ctx, trace);
+            else if (node.args.length === 3) value = evalNode(node.args[2], ctx, trace);
+            else value = false;
+          }
+          break;
+        }
+        if (node.name === "IFS") {
+          if (node.args.length % 2 !== 0) {
+            value = err("#VALUE!", "IFS 的参数必须成对出现：条件、结果、条件、结果。");
+            break;
+          }
+          let matched = false;
+          value = err("#N/A", "IFS 的所有条件都是假的，没有结果可返回。可以在最后补上 TRUE, \"其他\"。");
+          for (let i = 0; i < node.args.length; i += 2) {
+            const cond = evalNode(node.args[i], ctx, trace);
+            if (isErr(cond)) {
+              value = cond;
+              matched = true;
+              break;
+            }
+            const flag = isTruthy(cond);
+            if (isErr(flag)) {
+              value = flag;
+              matched = true;
+              break;
+            }
+            if (flag) {
+              value = evalNode(node.args[i + 1], ctx, trace);
+              matched = true;
+              break;
+            }
+          }
+          if (!matched && !isErr(value)) value = err("#N/A", "IFS 没有任何条件成立。");
+          break;
+        }
+        const values = [];
+        let failed = null;
+        for (const arg of node.args) {
+          const v = evalNode(arg, ctx, trace);
+          if (isErr(v)) {
+            failed = v;
+            break;
+          }
+          values.push(v);
+        }
+        value = failed || evalFunctions(node.name, values, ctx);
+        break;
+      }
+      default:
+        value = err("#VALUE!", "公式结构无法计算。");
+    }
+    if (trace && shouldStep(node)) {
+      node._step = trace.steps.length + 1;
+      node._value = value;
+      trace.steps.push({
+        index: node._step,
+        start: node.start || 0,
+        end: node.end || 0,
+        source: trace.formula.slice(node.start || 0, node.end || 0),
+        value,
+        valueText: formatValue(value),
+      });
+    }
+    return value;
+  }
+
+  function evaluateAst(parsed, sheet, workbook, stack, wantTrace) {
+    if (parsed.error) return { error: true, code: "#NAME?", message: parsed.message, steps: [], formula: parsed.formula || "" };
+    const trace = wantTrace ? { steps: [], formula: parsed.formula } : null;
+    const ctx = { workbook, sheet, stack: stack || new Set() };
+    const value = evalNode(parsed.ast, ctx, trace);
+    const steps = trace
+      ? trace.steps.map((s) => ({
+          index: s.index,
+          start: s.start,
+          end: s.end,
+          source: s.source,
+          valueText: s.valueText,
+          error: isErr(s.value),
+          message: isErr(s.value) ? s.value.message : "",
+          rewrite: "=" + rewrite(parsed.ast, s.index),
+        }))
+      : [];
+    if (isErr(value)) return { error: true, code: value.code, message: value.message, value, steps, formula: parsed.formula };
+    return { error: false, value, steps, formula: parsed.formula };
+  }
+
+  function evaluateFormula(formula, sheet, workbook, opt) {
+    const parsed = parseFormula(formula);
+    const wb = workbook || createWorkbook();
+    return evaluateAst(parsed, sheet || "考勤", wb, (opt && opt.stack) || new Set(), !!(opt && opt.trace));
+  }
+
+  function traceFormula(formula, sheet) {
+    return evaluateFormula(formula, sheet || "考勤", createWorkbook(), { trace: true });
+  }
+
+  const RATE = { 销售: 0.12, 财务: 0.1, 人事: 0.08, 技术: 0.15 };
+  function grade(score) {
+    if (score >= 90) return "优秀";
+    if (score >= 80) return "良好";
+    if (score >= 70) return "及格";
+    return "待改进";
+  }
+  function yearsOf(date) {
+    const [y, m, d] = date.split("-").map(Number);
+    let age = 2024 - y;
+    if (m > 12 || (m === 12 && d > 31)) age--;
+    if (12 < m || (12 === m && 31 < d)) age--;
+    return age;
+  }
+  function badge(row) {
+    const id = row[0];
+    const name = row[1];
+    return id.slice(-3) + "-" + name;
+  }
+  function shipFee(product, region) {
+    const row = SHIP.rows.find((r) => r[0] === product);
+    const col = SHIP.headers.indexOf(region);
+    return row[col + 1];
+  }
+  function orderAmount(row) {
+    return row[4] * row[5] * row[6];
+  }
+
+  const expectedGrade = EMPLOYEES.map((r) => grade(r[8]));
+  const expectedWarn = EMPLOYEES.map((r) => (r[5] > 2 ? "警告" : "正常"));
+  const expectedFull = EMPLOYEES.map((r) => (r[4] >= 21 && r[5] === 0 && r[6] === 0 ? "候选" : "未达标"));
+  const expectedRate = EMPLOYEES.map((r) => RATE[r[2]]);
+  const expectedBonus = EMPLOYEES.map((r) => r[7] * RATE[r[2]]);
+  const expectedBadge = EMPLOYEES.map(badge);
+  const expectedYears = EMPLOYEES.map((r) => yearsOf(r[3]) + "年");
+  const expectedShip = ORDERS.map((r) => shipFee(r[3], r[7]));
+  const expectedPay = ORDERS.map((r) => RATE && ({ 张伟: 8000, 刘洋: 6800, 王强: 7200, 吴芳: 7000, 马超: 8600 }[r[2]]));
+  const expectedLive = ORDERS.map((r) => (r[8] === "已完成" ? orderAmount(r) : 0));
+  const expectedBoss = ORDERS.map((r) => (r[8] === "已完成" ? orderAmount(r) + shipFee(r[3], r[7]) : 0));
+  const expectedDept = ["销售", "技术", "未建档", "技术", "财务"];
+  const expectedVoucherFlag = VOUCHERS.map((r) => ((r[4] !== 0 && r[5] !== 0) || (r[4] === 0 && r[5] === 0) ? "异常" : "正常"));
+  const expectedVoucherClass = VOUCHERS.map((r) => {
+    if (r[4] === 0 && r[5] === 0) return "借贷皆空";
+    if (r[4] !== 0 && r[5] !== 0) return "借贷同时有数";
+    if (r[4] > 100000 || r[5] > 100000) return "金额超限";
+    if (!r[7]) return "未匹配";
+    return "正常";
+  });
+
+  const LEVELS = [
+    {
+      id: 1,
+      stage: 1,
+      title: "把工资加总",
+      sheet: "考勤",
+      target: "L2",
+      fill: 1,
+      answer: "=SUM(H2:H13)",
+      expected: [109500],
+      story: "月底了，财务要一份全体在职员工的基本工资总额。工资就在「基本工资」这一列。",
+      task: "在想象中的 L2 单元格，写出把 H2 到 H13 全部加起来的公式。",
+      hints: [
+        "把一串数字加总，用 SUM。",
+        "区域用冒号连接起点和终点，工资在 H 列。",
+        "完整样子是等号加 SUM，括号里写 H2:H13。",
+      ],
+    },
+    {
+      id: 2,
+      stage: 1,
+      title: "算出平均出勤",
+      sheet: "考勤",
+      target: "L2",
+      fill: 1,
+      answer: "=AVERAGE(E2:E13)",
+      expected: [19.75],
+      story: "人事想知道这个月大家平均出勤多少天，用来和上个月对比。",
+      task: "对 E2:E13 的出勤天数求平均值。",
+      hints: ["平均不是总和，用 AVERAGE。", "出勤天数在 E 列，从第 2 行到第 13 行。", "写成 =AVERAGE(E2:E13)。"],
+    },
+    {
+      id: 3,
+      stage: 1,
+      title: "数一数有多少个数字",
+      sheet: "考勤",
+      target: "L2",
+      fill: 1,
+      answer: "=COUNT(I2:I13)",
+      expected: [12],
+      story: "绩效分必须是数字。请统计绩效列里真正的数字有几个，文本和空单元格不要算进去。",
+      task: "用 COUNT 统计 I2:I13。",
+      hints: ["COUNT 只数数字，不数文字。", "绩效分在 I 列。", "写成 =COUNT(I2:I13)。"],
+    },
+    {
+      id: 4,
+      stage: 1,
+      title: "备注里写了字的有几人",
+      sheet: "考勤",
+      target: "L2",
+      fill: 1,
+      answer: "=COUNTA(J2:J13)",
+      expected: [6],
+      story: "备注列有的人是空的，有的人写了「全勤」「需关注」或「试用期」。空的不要数。",
+      task: "统计 J2:J13 里非空单元格的个数。",
+      hints: ["数非空用 COUNTA，不是 COUNT。COUNT 看见文字会当成 0 个。", "备注在 J 列。", "写成 =COUNTA(J2:J13)。"],
+    },
+    {
+      id: 5,
+      stage: 1,
+      title: "销售部有几个人",
+      sheet: "考勤",
+      target: "L2",
+      fill: 1,
+      answer: '=COUNTIF(C2:C13,"销售")',
+      expected: [5],
+      story: "招聘例会要一个数字：部门是「销售」的有几人。",
+      task: "按条件计数。部门在 C 列，条件是销售。",
+      hints: ["按条件计数用 COUNTIF，它有两个参数：区域、条件。", "文本条件要加英文双引号。", '写成 =COUNTIF(C2:C13,"销售")。'],
+    },
+    {
+      id: 6,
+      stage: 1,
+      title: "洗掉空格，做成胸牌号",
+      sheet: "考勤",
+      target: "L2",
+      fill: 12,
+      answer: '=CONCAT(RIGHT(A2,3),"-",LEFT(TRIM(K2),1),MID(TRIM(K2),2,5))',
+      expected: expectedBadge,
+      story: "K 列的姓名被人多打了空格。胸牌规则是：工号后三位、横线、再拼上洗干净的姓名。例如张伟应得到 001-张伟。请从第 2 行写起，系统会帮你向下填充到第 13 行。",
+      task: "综合 TRIM、LEFT、MID、RIGHT、CONCAT。相对引用跟着行走。",
+      hints: [
+        "先用 TRIM 去掉姓名两端和重复空格，再用 LEFT 取第 1 个字，MID 从第 2 个字取剩下的字。",
+        "工号后三位用 RIGHT(A2,3)。文本拼接用 CONCAT，横线写成 \"-\"。",
+        "参考骨架：CONCAT( RIGHT(A2,3), \"-\", LEFT(TRIM(K2),1), MID(TRIM(K2),2,5) )。",
+      ],
+    },
+    {
+      id: 7,
+      stage: 2,
+      title: "只加总销售部工资",
+      sheet: "考勤",
+      target: "L2",
+      fill: 1,
+      answer: '=SUMIF(C2:C13,"销售",H2:H13)',
+      expected: [37600],
+      story: "不是所有人的工资都要，只要部门为销售的基本工资合计。",
+      task: "条件区域是部门，求和区域是工资。",
+      hints: ["单条件求和用 SUMIF。", "参数顺序是：条件区域、条件、求和区域。", '写成 =SUMIF(C2:C13,"销售",H2:H13)。'],
+    },
+    {
+      id: 8,
+      stage: 2,
+      title: "销售部里绩效达标的工资",
+      sheet: "考勤",
+      target: "L2",
+      fill: 1,
+      answer: '=SUMIFS(H2:H13,C2:C13,"销售",I2:I13,">=80")',
+      expected: [14800],
+      story: "奖金池只统计：部门是销售，并且绩效分大于等于 80 的人，他们的基本工资加在一起。",
+      task: "两个条件同时成立才计入。",
+      hints: [
+        "多条件求和用 SUMIFS。注意它和 SUMIF 的参数顺序不同：先写求和区域。",
+        "之后每两个参数是一对：条件区域、条件。数字条件写成 \">=80\"。",
+        '写成 =SUMIFS(H2:H13,C2:C13,"销售",I2:I13,">=80")。',
+      ],
+    },
+    {
+      id: 9,
+      stage: 2,
+      title: "迟到超过两次就警告",
+      sheet: "考勤",
+      target: "L2",
+      fill: 12,
+      answer: '=IF(F2>2,"警告","正常")',
+      expected: expectedWarn,
+      story: "请给每一行打标记：迟到次数大于 2 显示警告，否则显示正常。公式写在第 2 行的视角，系统向下填充。",
+      task: "用 IF 做两分支。",
+      hints: ["IF 的三个参数是：条件、条件为真时的结果、条件为假时的结果。", "比较直接写 F2>2，文本结果要加引号。", '写成 =IF(F2>2,"警告","正常")。'],
+    },
+    {
+      id: 10,
+      stage: 2,
+      title: "绩效分四档",
+      sheet: "考勤",
+      target: "L2",
+      fill: 12,
+      answer: '=IF(I2>=90,"优秀",IF(I2>=80,"良好",IF(I2>=70,"及格","待改进")))',
+      expected: expectedGrade,
+      story: "评级规则：90 及以上优秀，80 及以上良好，70 及以上及格，其余待改进。请用一层套一层的 IF。",
+      task: "先判断最高档，不满足再看下一档。",
+      hints: [
+        "IF 的第三个参数里可以再放一个 IF，这就是嵌套。",
+        "顺序要从高到低，否则 95 分会先被「大于 70」截走。",
+        '骨架：=IF(I2>=90,"优秀",IF(I2>=80,"良好",IF(I2>=70,"及格","待改进")))。',
+      ],
+    },
+    {
+      id: 11,
+      stage: 2,
+      title: "用 IFS 重写评级",
+      sheet: "考勤",
+      target: "L2",
+      fill: 12,
+      answer: '=IFS(I2>=90,"优秀",I2>=80,"良好",I2>=70,"及格",TRUE,"待改进")',
+      expected: expectedGrade,
+      story: "同样的四档评级，这次不许嵌套 IF，改用 IFS。IFS 按顺序检查每一对「条件, 结果」。",
+      task: "最后用 TRUE 兜底，表示前面都不成立时的结果。",
+      hints: ["IFS 的参数成对出现，没有单独的「否则」。", "把 TRUE 放在最后一对，当成否则。", '写成 =IFS(I2>=90,"优秀",I2>=80,"良好",I2>=70,"及格",TRUE,"待改进")。'],
+    },
+    {
+      id: 12,
+      stage: 2,
+      title: "谁能拿全勤候选",
+      sheet: "考勤",
+      target: "L2",
+      fill: 12,
+      answer: '=IF(AND(E2>=21,F2=0,G2=0),"候选","未达标")',
+      expected: expectedFull,
+      story: "全勤候选要同时满足：出勤不少于 21 天、迟到 0 次、请假 0 天。三个都真才行。",
+      task: "用 AND 把三个条件捆在一起，再交给 IF。",
+      hints: ["AND 里每个条件都要为真，结果才是 TRUE。", "AND 放在 IF 的第一个参数位置。", '写成 =IF(AND(E2>=21,F2=0,G2=0),"候选","未达标")。'],
+    },
+    {
+      id: 13,
+      stage: 3,
+      title: "按部门查奖金系数",
+      sheet: "考勤",
+      target: "L2",
+      fill: 12,
+      answer: "=VLOOKUP(C2,$N$2:$O$5,2,FALSE)",
+      expected: expectedRate,
+      story: "N2:O5 是部门奖金系数表。请按每一行的部门，精确查出系数。向下填充时，查找表不能跟着跑。",
+      task: "VLOOKUP 第四个参数用 FALSE 表示精确匹配，区域加上 $。",
+      hints: [
+        "VLOOKUP 在查找表的第一列里找，再返回你指定的那一列。系数是第 2 列。",
+        "精确匹配必须写 FALSE。不写的话，Excel 会按近似匹配，经常找错行。",
+        "写成 =VLOOKUP(C2,$N$2:$O$5,2,FALSE)。美元符号锁住区域。",
+      ],
+    },
+    {
+      id: 14,
+      stage: 3,
+      title: "工资乘上系数",
+      sheet: "考勤",
+      target: "L2",
+      fill: 12,
+      answer: "=H2*VLOOKUP(C2,$N$2:$O$5,2,FALSE)",
+      expected: expectedBonus,
+      story: "每个人的建议奖金 = 基本工资 × 所在部门的奖金系数。系数仍然来自 N2:O5，必须精确匹配，并且向下填充时表不能错位。",
+      task: "乘法写在 VLOOKUP 外面。",
+      hints: ["先查出系数，再乘 H2。", "查找表继续锁成 $N$2:$O$5，第四个参数 FALSE。", "写成 =H2*VLOOKUP(C2,$N$2:$O$5,2,FALSE)。"],
+    },
+    {
+      id: 15,
+      stage: 3,
+      title: "INDEX 加 MATCH 查系数",
+      sheet: "考勤",
+      target: "L2",
+      fill: 12,
+      answer: "=INDEX($O$2:$O$5,MATCH(C2,$N$2:$N$5,0))",
+      expected: expectedRate,
+      story: "VLOOKUP 只能从左往右找。这次改用 INDEX + MATCH：先在部门列找到第几行，再去系数列取那一行。",
+      task: "MATCH 的第三个参数写 0，表示精确匹配。",
+      hints: [
+        "MATCH(要找的值, 查找列, 0) 返回第几行。",
+        "INDEX(系数列, 行号) 取出对应系数。",
+        "写成 =INDEX($O$2:$O$5,MATCH(C2,$N$2:$N$5,0))。",
+      ],
+    },
+    {
+      id: 16,
+      stage: 3,
+      title: "按产品和地区查运费",
+      sheet: "销售",
+      target: "Q2",
+      fill: 12,
+      answer: "=INDEX($L$17:$O$20,MATCH(D2,$K$17:$K$20,0),MATCH(H2,$L$16:$O$16,0))",
+      expected: expectedShip,
+      story: "销售表右下角有一张运费矩阵：行是产品，列是地区。请为每张订单查出运费。这是双向查找，VLOOKUP 一张表只能担一个方向。",
+      task: "INDEX 的行号、列号分别用两个 MATCH。",
+      hints: [
+        "行方向：MATCH 产品 D2，区域是 $K$17:$K$20。",
+        "列方向：MATCH 地区 H2，区域是表头 $L$16:$O$16。",
+        "写成 =INDEX($L$17:$O$20,MATCH(D2,$K$17:$K$20,0),MATCH(H2,$L$16:$O$16,0))。",
+      ],
+    },
+    {
+      id: 17,
+      stage: 3,
+      title: "跨表查出销售员底薪",
+      sheet: "销售",
+      target: "Q2",
+      fill: 12,
+      answer: "=XLOOKUP(C2,考勤!$B$2:$B$13,考勤!$H$2:$H$13)",
+      expected: expectedPay,
+      story: "订单上只有销售员姓名。底薪在「考勤」表的 H 列，姓名在 B 列。请跨表查回来。向下填充时，两列范围都要锁住。",
+      task: "工作表名和单元格之间用感叹号：考勤!B2。",
+      hints: [
+        "XLOOKUP 的三个核心参数：找什么、在哪一列找、返回哪一列。",
+        "别的表要加表名和感叹号。",
+        "写成 =XLOOKUP(C2,考勤!$B$2:$B$13,考勤!$H$2:$H$13)。",
+      ],
+    },
+    {
+      id: 18,
+      stage: 3,
+      title: "找不到的人不要报错",
+      sheet: "考勤",
+      target: "S2",
+      fill: 5,
+      answer: '=XLOOKUP(R2,$B$2:$B$13,$C$2:$C$13,"未建档")',
+      expected: expectedDept,
+      story: "R 列有 5 个待查姓名，其中有人还没进花名册。请查出部门；花名册里没有的，显示未建档，而不是一串报错。",
+      task: "XLOOKUP 的第四个参数就是找不到时的返回值。",
+      hints: ["第四个参数写在返回区域后面。", "查找列和返回列都要绝对引用，因为要向下填充 5 行。", '写成 =XLOOKUP(R2,$B$2:$B$13,$C$2:$C$13,"未建档")。'],
+    },
+    {
+      id: 19,
+      stage: 4,
+      title: "取消和待发货不算业绩",
+      sheet: "销售",
+      target: "Q2",
+      fill: 12,
+      answer: '=IF(I2="已完成",E2*F2*G2,0)',
+      expected: expectedLive,
+      story: "有效业绩只统计状态为已完成的订单，金额 = 数量 × 单价 × 折扣。已取消、待发货都记 0。不要直接引用 J 列，请自己乘出来。",
+      task: "IF 的真分支里写乘法。",
+      hints: ["先判断 I2 是不是已完成。", "三个数相乘用两个星号。", '写成 =IF(I2="已完成",E2*F2*G2,0)。'],
+    },
+    {
+      id: 20,
+      stage: 4,
+      title: "张伟的已完成订单额",
+      sheet: "销售",
+      target: "Q2",
+      fill: 1,
+      answer: '=SUMIFS(J2:J13,C2:C13,"张伟",I2:I13,"已完成")',
+      expected: [10950],
+      story: "J 列是系统已经算好的订单金额。请把销售员为张伟、且状态为已完成的金额加总。取消的那一单不能算。",
+      task: "两个条件的 SUMIFS。",
+      hints: ["求和区域放第一位。", "销售员一对，状态再一对。", '写成 =SUMIFS(J2:J13,C2:C13,"张伟",I2:I13,"已完成")。'],
+    },
+    {
+      id: 21,
+      stage: 4,
+      title: "工龄写成「4年」这样",
+      sheet: "考勤",
+      target: "L2",
+      fill: 12,
+      answer: '=CONCAT(TEXT(DATEDIF(D2,"2024-12-31","Y"),"0"),"年")',
+      expected: expectedYears,
+      story: "以 2024-12-31 为截止日，计算每位员工的整年工龄，并显示成 4年、0年 这种文本。不足一年就是 0年。",
+      task: "DATEDIF 的单位 Y 表示整年。TEXT 把数字格式化后再拼接「年」。",
+      hints: [
+        "DATEDIF(开始日期, 结束日期, \"Y\")。结束日期可以直接写 \"2024-12-31\"。",
+        "TEXT(数字, \"0\") 得到不带小数的文本。",
+        '写成 =CONCAT(TEXT(DATEDIF(D2,"2024-12-31","Y"),"0"),"年")。',
+      ],
+    },
+    {
+      id: 22,
+      stage: 4,
+      title: "借贷同有或同无都是异常",
+      sheet: "财务",
+      target: "J2",
+      fill: 12,
+      answer: '=IF(OR(AND(E2<>0,F2<>0),AND(E2=0,F2=0)),"异常","正常")',
+      expected: expectedVoucherFlag,
+      story: "一张凭证应当只有借方或只有贷方。两边都有数，或者两边都是 0，都标成异常，其余标成正常。",
+      task: "用 AND 描述「同时」，用 OR 把两种坏情况并起来。",
+      hints: [
+        "两边都不是 0：AND(E2<>0,F2<>0)。两边都是 0：AND(E2=0,F2=0)。",
+        "两种坏情况任一成立就异常，用 OR。",
+        '写成 =IF(OR(AND(E2<>0,F2<>0),AND(E2=0,F2=0)),"异常","正常")。',
+      ],
+    },
+    {
+      id: 23,
+      stage: 4,
+      title: "给异常凭证分类",
+      sheet: "财务",
+      target: "J2",
+      fill: 12,
+      answer: '=IFS(AND(E2=0,F2=0),"借贷皆空",AND(E2<>0,F2<>0),"借贷同时有数",OR(E2>100000,F2>100000),"金额超限",H2="","未匹配",TRUE,"正常")',
+      expected: expectedVoucherClass,
+      story: "请按这个优先级分类：两边都是 0 → 借贷皆空；两边都有数 → 借贷同时有数；借或贷超过 100000 → 金额超限；对方凭证为空 → 未匹配；否则正常。",
+      task: "IFS 的顺序就是优先级，先写更严重的情况。",
+      hints: [
+        "空的对方凭证可以用 H2=\"\" 判断。",
+        "金额超限要用 OR，因为借方或贷方超了都算。",
+        "最后一对写 TRUE,\"正常\"。",
+      ],
+    },
+    {
+      id: 24,
+      stage: 4,
+      title: "有效业绩再加上运费",
+      sheet: "销售",
+      target: "Q2",
+      fill: 12,
+      answer: '=IF(I2<>"已完成",0,E2*F2*G2+INDEX($L$17:$O$20,MATCH(D2,$K$17:$K$20,0),MATCH(H2,$L$16:$O$16,0)))',
+      expected: expectedBoss,
+      story: "最后一关：已完成订单的结算额 = 数量×单价×折扣 + 对应产品和地区的运费。不是已完成的，直接为 0。运费矩阵仍在 K16:O20。",
+      task: "把第 19 关的金额和第 16 关的查找接在同一个 IF 里。",
+      hints: [
+        "条件可以写成 I2<>\"已完成\"，真就返回 0，假再去算金额。",
+        "运费那一段直接复用 INDEX 和两个 MATCH，区域保持绝对引用。",
+        "金额和运费之间用加号连接。",
+      ],
+    },
+  ];
+
+  const STAGE_META = [
+    { id: 1, name: "小白入门", blurb: "加总、平均、计数，以及把脏文本洗干净。" },
+    { id: 2, name: "职场主力", blurb: "多条件求和，还有 IF、IFS、AND 的分支。" },
+    { id: 3, name: "查找神技", blurb: "VLOOKUP 的坑，INDEX+MATCH，以及 XLOOKUP。" },
+    { id: 4, name: "大神实战", blurb: "嵌套到一张真实的业绩、工龄和对账问题上。" },
+  ];
+
+  function judge(level, formula) {
+    const text = String(formula == null ? "" : formula).trim();
+    if (!text) return { ok: false, message: "先写一个以 = 开头的公式。", syntax: true, results: [] };
+    const parsed = parseFormula(text);
+    if (parsed.error) return { ok: false, message: parsed.message, syntax: true, results: [] };
+    const wb = createWorkbook();
+    const results = [];
+    for (let i = 0; i < level.fill; i++) {
+      const ast = shiftAst(parsed.ast, i, 0);
+      const shifted = { error: false, ast, formula: parsed.formula };
+      const out = evaluateAst(shifted, level.sheet, wb, new Set(), false);
+      if (out.error) {
+        const where = level.fill > 1 ? "向下填充到第 " + (i + 1) + " 行时出错：" : "";
+        return { ok: false, message: where + out.message, syntax: false, results, code: out.code };
+      }
+      results.push(out.value);
+    }
+    for (let i = 0; i < level.expected.length; i++) {
+      if (!sameValue(results[i], level.expected[i])) {
+        const where = level.fill > 1 ? "向下填充后的第 " + (i + 1) + " 个结果" : "算出来的结果";
+        return {
+          ok: false,
+          message: where + "是「" + formatValue(results[i]) + "」，和这一关的样本对不上。可以先看提示，或用逐步拆解看看里面先算出了什么。",
+          syntax: false,
+          results,
+        };
+      }
+    }
+    return { ok: true, message: level.fill > 1 ? "向下填充 " + level.fill + " 行，全部对上了。" : "结果正确。", results };
+  }
+
+  const EXTENDED = [
+    { formula: '=LEN("  ab ")', sheet: "考勤", expected: 5, note: "LEN" },
+    { formula: '=TRIM("  a   b  ")', sheet: "考勤", expected: "a b", note: "TRIM" },
+    { formula: '=MID("笔记本",2,2)', sheet: "考勤", expected: "记本", note: "MID" },
+    { formula: '=TEXT(1234.5,"#,##0.00")', sheet: "考勤", expected: "1,234.50", note: "TEXT" },
+    { formula: '=TEXT(DATE(2024,3,5),"yyyy-mm-dd")', sheet: "考勤", expected: "2024-03-05", note: "DATE" },
+    { formula: '=DATEDIF(DATE(2020,3,15),DATE(2024,3,14),"Y")', sheet: "考勤", expected: 3, note: "DATEDIF 未满周年" },
+    { formula: '=DATEDIF(DATE(2020,3,15),DATE(2024,3,15),"Y")', sheet: "考勤", expected: 4, note: "DATEDIF 刚好周年" },
+    { formula: '=DATEDIF("2020-01-31","2020-03-01","M")', sheet: "考勤", expected: 1, note: "DATEDIF 月" },
+    { formula: '=COUNTIF(F2:F13,">2")', sheet: "考勤", expected: 2, note: "COUNTIF 比较" },
+    { formula: '=LEFT("张伟",1)', sheet: "考勤", expected: "张", note: "LEFT" },
+    { formula: '=RIGHT("E001",3)', sheet: "考勤", expected: "001", note: "RIGHT" },
+    { formula: '=AND(1,TRUE,0)', sheet: "考勤", expected: false, note: "AND" },
+    { formula: '=OR(0,FALSE,2)', sheet: "考勤", expected: true, note: "OR" },
+    { formula: "=INDEX(H2:H13,3)", sheet: "考勤", expected: 7200, note: "INDEX" },
+    { formula: '=MATCH("技术",N2:N5,0)', sheet: "考勤", expected: 4, note: "MATCH" },
+    { formula: '=VLOOKUP("财务",N2:O5,2,FALSE)', sheet: "考勤", expected: 0.1, note: "VLOOKUP" },
+    { formula: '=XLOOKUP("周杰",B2:B13,C2:C13,"无")', sheet: "考勤", expected: "技术", note: "XLOOKUP" },
+    { formula: '=IF(1=1,1,1/0)', sheet: "考勤", expected: 1, note: "IF 短路" },
+  ];
+
+  const WRONG_CASES = [
+    { levelId: 1, formula: "=SUM(H2:H13", why: "括号未闭合" },
+    { levelId: 5, formula: "=COUNTIF(C2:C13)", why: "参数个数不对" },
+    { levelId: 1, formula: "=SUM(H2:H3)", why: "能算但结果错误" },
+  ];
+
+  function runSelfCheck() {
+    const levels = LEVELS.map((level) => {
+      const judged = judge(level, level.answer);
+      const valuesOk = judged.ok && judged.results.length === level.expected.length && judged.results.every((v, i) => sameValue(v, level.expected[i]));
+      return {
+        id: level.id,
+        title: level.title,
+        ok: valuesOk,
+        message: judged.message,
+        got: (judged.results || []).map(formatValue),
+      };
+    });
+    const wrong = WRONG_CASES.map((item) => {
+      const level = LEVELS.find((l) => l.id === item.levelId);
+      const judged = judge(level, item.formula);
+      return { why: item.why, formula: item.formula, rejected: !judged.ok, message: judged.message };
+    });
+    const extended = EXTENDED.map((item) => {
+      const out = evaluateFormula(item.formula, item.sheet, createWorkbook(), {});
+      const ok = !out.error && sameValue(out.value, item.expected);
+      return { note: item.note, ok, got: out.error ? out.message : formatValue(out.value), expected: formatValue(item.expected) };
+    });
+    const levelPass = levels.filter((l) => l.ok).length;
+    const wrongPass = wrong.filter((w) => w.rejected).length;
+    const extPass = extended.filter((e) => e.ok).length;
+    return {
+      ok: levelPass === LEVELS.length && wrongPass === wrong.length && extPass === extended.length,
+      levelPass,
+      levelTotal: LEVELS.length,
+      wrongPass,
+      wrongTotal: wrong.length,
+      extPass,
+      extTotal: extended.length,
+      levels,
+      wrong,
+      extended,
+    };
+  }
+
+  const PRESETS = [
+    { name: "SUM", formula: "=SUM(H2:H13)", sheet: "考勤" },
+    { name: "AVERAGE", formula: "=AVERAGE(E2:E13)", sheet: "考勤" },
+    { name: "COUNT", formula: "=COUNT(I2:I13)", sheet: "考勤" },
+    { name: "COUNTA", formula: "=COUNTA(J2:J13)", sheet: "考勤" },
+    { name: "COUNTIF", formula: '=COUNTIF(C2:C13,"销售")', sheet: "考勤" },
+    { name: "SUMIF", formula: '=SUMIF(C2:C13,"销售",H2:H13)', sheet: "考勤" },
+    { name: "SUMIFS", formula: '=SUMIFS(H2:H13,C2:C13,"销售",I2:I13,">=80")', sheet: "考勤" },
+    { name: "IF", formula: '=IF(F2>2,"警告","正常")', sheet: "考勤" },
+    { name: "IFS", formula: '=IFS(I2>=90,"优秀",I2>=80,"良好",TRUE,"其他")', sheet: "考勤" },
+    { name: "AND", formula: "=AND(E2>=21,F2=0,G2=0)", sheet: "考勤" },
+    { name: "OR", formula: "=OR(E2=0,F2=0)", sheet: "财务" },
+    { name: "LEFT", formula: '=LEFT("E001",1)', sheet: "考勤" },
+    { name: "RIGHT", formula: '=RIGHT("E001",3)', sheet: "考勤" },
+    { name: "MID", formula: '=MID("SO001",3,3)', sheet: "考勤" },
+    { name: "LEN", formula: '=LEN("  张伟  ")', sheet: "考勤" },
+    { name: "TRIM", formula: '=TRIM("  张  伟  ")', sheet: "考勤" },
+    { name: "CONCAT", formula: '=CONCAT(A2,"-",B2)', sheet: "考勤" },
+    { name: "TEXT", formula: '=TEXT(H2,"#,##0")', sheet: "考勤" },
+    { name: "DATEDIF", formula: '=DATEDIF(D2,"2024-12-31","Y")', sheet: "考勤" },
+    { name: "VLOOKUP", formula: "=VLOOKUP(C2,$N$2:$O$5,2,FALSE)", sheet: "考勤" },
+    { name: "INDEX", formula: "=INDEX($O$2:$O$5,MATCH(C2,$N$2:$N$5,0))", sheet: "考勤" },
+    { name: "MATCH", formula: '=MATCH("技术",$N$2:$N$5,0)', sheet: "考勤" },
+    { name: "XLOOKUP", formula: '=XLOOKUP("陈晨",B2:B13,C2:C13,"未建档")', sheet: "考勤" },
+  ];
+
+  const SHORTCUTS = [
+    { keys: "Ctrl+C", alt: ["Meta+C"], action: "复制" },
+    { keys: "Ctrl+X", alt: ["Meta+X"], action: "剪切" },
+    { keys: "Ctrl+V", alt: ["Meta+V"], action: "粘贴" },
+    { keys: "Ctrl+Z", alt: ["Meta+Z"], action: "撤销" },
+    { keys: "Ctrl+Y", alt: ["Meta+Y"], action: "重做" },
+    { keys: "Ctrl+S", alt: ["Meta+S"], action: "保存工作簿" },
+    { keys: "Ctrl+F", alt: ["Meta+F"], action: "查找" },
+    { keys: "Ctrl+H", alt: ["Meta+H"], action: "替换" },
+    { keys: "Ctrl+B", alt: ["Meta+B"], action: "加粗" },
+    { keys: "Ctrl+A", alt: ["Meta+A"], action: "全选" },
+    { keys: "Ctrl+P", alt: ["Meta+P"], action: "打印" },
+    { keys: "F2", alt: [], action: "编辑当前单元格" },
+    { keys: "F4", alt: [], action: "在绝对引用和相对引用之间切换" },
+    { keys: "Delete", alt: ["Backspace"], action: "清除单元格内容" },
+    { keys: "Ctrl+ArrowRight", alt: ["Meta+ArrowRight"], action: "跳到当前数据区域的边缘" },
+    { keys: "Ctrl+Home", alt: ["Meta+Home"], action: "回到 A1" },
+    { keys: "Ctrl+;", alt: ["Meta+;"], action: "插入今天的日期" },
+    { keys: "Ctrl+D", alt: ["Meta+D"], action: "向下填充" },
+    { keys: "Ctrl+R", alt: ["Meta+R"], action: "向右填充" },
+    { keys: "Ctrl+Shift+L", alt: ["Meta+Shift+L"], action: "打开或关闭筛选" },
+    { keys: "Alt+=", alt: ["Alt++"], action: "自动求和" },
+    { keys: "Ctrl+`", alt: ["Meta+`"], action: "显示或隐藏公式" },
+    { keys: "Ctrl+PageDown", alt: ["Meta+PageDown"], action: "切换到下一张工作表" },
+    { keys: "Shift+Space", alt: [], action: "选中整行" },
+    { keys: "Ctrl+Space", alt: ["Meta+Space"], action: "选中整列" },
+  ];
+
+  const COLUMN_HELP = {
+    考勤: [
+      ["A", "工号"],
+      ["B", "姓名"],
+      ["C", "部门"],
+      ["D", "入职日期"],
+      ["E", "出勤天数"],
+      ["F", "迟到次数"],
+      ["G", "请假天数"],
+      ["H", "基本工资"],
+      ["I", "绩效分"],
+      ["J", "备注"],
+      ["K", "脏数据姓名"],
+      ["N:O", "部门系数表"],
+      ["R", "待查姓名"],
+    ],
+    销售: [
+      ["A", "订单号"],
+      ["B", "日期"],
+      ["C", "销售员"],
+      ["D", "产品"],
+      ["E", "数量"],
+      ["F", "单价"],
+      ["G", "折扣"],
+      ["H", "地区"],
+      ["I", "状态"],
+      ["J", "金额"],
+      ["K16:O20", "运费矩阵"],
+    ],
+    财务: [
+      ["A", "凭证号"],
+      ["B", "日期"],
+      ["C", "科目"],
+      ["D", "摘要"],
+      ["E", "借方"],
+      ["F", "贷方"],
+      ["G", "部门"],
+      ["H", "对方凭证"],
+    ],
+  };
+
+  global.ExcelLab = {
+    SHEETS,
+    LEVELS,
+    STAGE_META,
+    PRESETS,
+    SHORTCUTS,
+    COLUMN_HELP,
+    FN_LIST,
+    EMPLOYEES,
+    createWorkbook,
+    cloneWorkbook,
+    colToNum,
+    numToCol,
+    addr,
+    formatValue,
+    sameValue,
+    parseFormula,
+    evaluateFormula,
+    traceFormula,
+    shiftAst,
+    judge,
+    runSelfCheck,
+    isErr,
+  };
+})(typeof globalThis !== "undefined" ? globalThis : this);
+
+</script>
+<script>
+(function () {
+  "use strict";
+  const Lab = window.ExcelLab;
+  const COLS = 19;
+  const ROWS = 22;
+  const STORE = "excel-formula-range-v1";
+
+  const state = {
+    sheet: "考勤",
+    wb: Lab.createWorkbook(),
+    sel: { col: 1, row: 1 },
+    showFormulas: false,
+    levelId: 1,
+    cleared: {},
+    drafts: {},
+    hints: {},
+    tab: "task",
+    mobile: "task",
+    trace: null,
+    step: 0,
+    debugFormula: '=IF(F2>2,"警告","正常")',
+    debugSheet: "考勤",
+    quiz: null,
+    quizBest: 0,
+  };
+
+  const tick =
+    '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.2 8.2 6.3 11.3 12.8 4.8" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  const mark =
+    '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="1.4"/><circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="1.4"/><circle cx="12" cy="12" r="1" fill="currentColor"/></svg>';
+
+  function load() {
+    try {
+      const raw = localStorage.getItem(STORE);
+      if (!raw) return;
+      const data = JSON.parse(raw);
+      if (data.cleared) state.cleared = data.cleared;
+      if (data.drafts) state.drafts = data.drafts;
+      if (data.quizBest) state.quizBest = data.quizBest;
+      if (data.levelId) state.levelId = data.levelId;
+      if (data.sheet) state.sheet = data.sheet;
+    } catch (e) {
+      /* ignore broken storage */
+    }
+  }
+
+  function save() {
+    try {
+      localStorage.setItem(
+        STORE,
+        JSON.stringify({
+          cleared: state.cleared,
+          drafts: state.drafts,
+          quizBest: state.quizBest,
+          levelId: state.levelId,
+          sheet: state.sheet,
+        }),
+      );
+    } catch (e) {
+      /* private mode */
+    }
+  }
+
+  function level() {
+    return Lab.LEVELS.find((item) => item.id === state.levelId) || Lab.LEVELS[0];
+  }
+
+  function el(id) {
+    return document.getElementById(id);
+  }
+
+  function cellRec(col, row) {
+    return state.wb[state.sheet][Lab.addr(col, row)] || null;
+  }
+
+  function rawText(col, row) {
+    const rec = cellRec(col, row);
+    if (!rec) return "";
+    if (rec.f) return rec.f;
+    if (rec.v == null) return "";
+    return String(rec.v);
+  }
+
+  function shown(col, row) {
+    const rec = cellRec(col, row);
+    if (!rec) return { text: "", err: false, title: "" };
+    if (state.showFormulas && rec.f) return { text: rec.f, err: false, title: rec.f };
+    if (rec.f) {
+      const out = Lab.evaluateFormula(rec.f, state.sheet, state.wb);
+      if (out.error) return { text: out.code || "#VALUE!", err: true, title: out.message };
+      return { text: Lab.formatValue(out.value), err: false, title: rec.f };
+    }
+    return { text: Lab.formatValue(rec.v), err: false, title: "" };
+  }
+
+  function shell() {
+    document.body.innerHTML =
+      '<div class="app">' +
+      '<header class="top">' +
+      '<div class="brand"><span class="mark">' + mark + '</span><div><h1>公式靶场</h1><p>Excel 从小白到大牛 · 断网双击也能练</p></div></div>' +
+      '<div class="top-actions"><span class="score" id="score"></span>' +
+      '<button class="btn" id="download" type="button">下载离线文件</button>' +
+      '<button class="btn primary" id="selfcheck" type="button">一键自检 24 关</button></div></header>' +
+      '<nav class="mobile-tabs" id="mobile-tabs"></nav>' +
+      '<div class="body">' +
+      '<aside class="pane pane-levels" id="pane-levels"><div class="pane-scroll" id="level-list"></div></aside>' +
+      '<section class="pane pane-grid on" id="pane-grid">' +
+      '<div class="grid-head"><div class="sheet-tabs" id="sheet-tabs"></div><span class="grow"></span>' +
+      '<button class="btn small" id="toggle-formula" type="button">显示公式</button>' +
+      '<button class="btn small" id="reset-sheet" type="button">重置本表</button></div>' +
+      '<div class="chips" id="chips"></div>' +
+      '<div class="formula-row"><div class="namebox" id="namebox">A1</div><input class="formula-bar" id="formula-bar" aria-label="编辑栏" placeholder="选中单元格后输入，例如 =SUM(H2:H13)"></div>' +
+      '<p class="value-line" id="value-line"></p>' +
+      '<div class="grid-scroll" id="grid" tabindex="0"></div>' +
+      '<p class="grid-foot muted">方向键移动，Enter 确认，F2 编辑，Delete 清除。判题用原始样本，改这张表不会影响对错。</p></section>' +
+      '<section class="pane pane-side" id="pane-side">' +
+      '<div class="side-head"><div class="seg" id="seg"></div></div>' +
+      '<div class="pane-scroll" id="side"></div></section></div></div>' +
+      '<div class="modal" id="modal" hidden><div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modal-title"><h2 id="modal-title">自检报告</h2><div id="report"></div><div class="row-actions"><button class="btn primary" id="modal-close" type="button">关闭</button></div></div></div>';
+  }
+
+  function clearedCount() {
+    return Lab.LEVELS.filter((item) => state.cleared[item.id]).length;
+  }
+
+  function renderChrome() {
+    el("score").innerHTML = "已通关 <b>" + clearedCount() + "</b> / 24";
+    const tabs = [
+      ["levels", "关卡"],
+      ["grid", "表格"],
+      ["task", "做题"],
+      ["debug", "拆解"],
+      ["quiz", "快捷键"],
+    ];
+    el("mobile-tabs").innerHTML = tabs
+      .map((item) => '<button type="button" data-mobile="' + item[0] + '"' + (state.mobile === item[0] ? ' class="on"' : "") + ">" + item[1] + "</button>")
+      .join("");
+    const seg = [
+      ["task", "本关"],
+      ["debug", "逐步拆解"],
+      ["quiz", "快捷键"],
+    ];
+    el("seg").innerHTML = seg
+      .map((item) => '<button type="button" data-tab="' + item[0] + '"' + (state.tab === item[0] ? ' class="on"' : "") + ">" + item[1] + "</button>")
+      .join("");
+    document.querySelectorAll(".pane").forEach((node) => node.classList.remove("on"));
+    if (window.matchMedia("(max-width: 960px)").matches) {
+      const pane = state.mobile === "levels" ? "levels" : state.mobile === "grid" ? "grid" : "side";
+      el("pane-" + pane).classList.add("on");
+    }
+    el("toggle-formula").textContent = state.showFormulas ? "显示结果" : "显示公式";
+  }
+
+  function renderLevels() {
+    const chunks = [];
+    Lab.STAGE_META.forEach((stage) => {
+      const items = Lab.LEVELS.filter((item) => item.stage === stage.id);
+      const done = items.filter((item) => state.cleared[item.id]).length;
+      chunks.push('<p class="stage-label">' + stage.name + "  " + done + "/" + items.length + "</p>");
+      items.forEach((item) => {
+        chunks.push(
+          '<button type="button" class="level-btn' +
+            (item.id === state.levelId ? " on" : "") +
+            '" data-level="' +
+            item.id +
+            '"><small>' +
+            String(item.id).padStart(2, "0") +
+            "</small><span>" +
+            item.title +
+            "</span>" +
+            (state.cleared[item.id] ? '<span class="tick">' + tick + "</span>" : "") +
+            "</button>",
+        );
+      });
+    });
+    el("level-list").innerHTML = chunks.join("");
+  }
+
+  function renderSheets() {
+    el("sheet-tabs").innerHTML = Lab.SHEETS.map((sheet) => {
+      return '<button type="button" data-sheet="' + sheet.id + '"' + (sheet.id === state.sheet ? ' class="on"' : "") + ">" + sheet.label + "</button>";
+    }).join("");
+    const help = Lab.COLUMN_HELP[state.sheet] || [];
+    el("chips").innerHTML = help.map((item) => '<span class="chip">' + item[0] + " " + item[1] + "</span>").join("");
+  }
+
+  function renderGrid() {
+    state.wb._cycle = (state.wb._cycle || 1) + 1;
+    const sel = state.sel;
+    el("namebox").textContent = Lab.addr(sel.col, sel.row);
+    let html = '<table class="sheet"><thead><tr><th class="corner"></th>';
+    for (let c = 1; c <= COLS; c++) {
+      html += '<th class="colh' + (c === sel.col ? " on" : "") + '">' + Lab.numToCol(c) + "</th>";
+    }
+    html += "</tr></thead><tbody>";
+    for (let r = 1; r <= ROWS; r++) {
+      html += '<tr><th class="rowh' + (r === sel.row ? " on" : "") + '">' + r + "</th>";
+      for (let c = 1; c <= COLS; c++) {
+        const view = shown(c, r);
+        const cls = [c === sel.col && r === sel.row ? "sel" : "", view.err ? "err" : "", /^-?\d+(\.\d+)?$/.test(view.text) ? "num" : ""]
+          .filter(Boolean)
+          .join(" ");
+        const title = view.title ? ' title="' + escapeAttr(view.title) + '"' : "";
+        html += '<td data-c="' + c + '" data-r="' + r + '"' + (cls ? ' class="' + cls + '"' : "") + title + ">" + escapeHtml(view.text) + "</td>";
+      }
+      html += "</tr>";
+    }
+    html += "</tbody></table>";
+    el("grid").innerHTML = html;
+    updateValueLine();
+  }
+
+  function updateValueLine() {
+    const view = shown(state.sel.col, state.sel.row);
+    const line = el("value-line");
+    if (!view.text) {
+      line.textContent = "";
+      line.className = "value-line";
+      return;
+    }
+    line.textContent = view.err ? view.text + "  " + view.title : "值  " + view.text;
+    line.className = "value-line" + (view.err ? " bad" : "");
+  }
+
+  function escapeHtml(s) {
+    const amp = "&" + "amp;";
+    const lt = "&" + "lt;";
+    const gt = "&" + "gt;";
+    return String(s == null ? "" : s)
+      .replace(/&/g, amp)
+      .replace(/</g, lt)
+      .replace(/>/g, gt);
+  }
+  function escapeAttr(s) {
+    const quot = "&" + "quot;";
+    return escapeHtml(s).replace(/"/g, quot);
+  }
+
+  function renderSide() {
+    const root = el("side");
+    if (state.tab === "debug") root.innerHTML = debugHtml();
+    else if (state.tab === "quiz") root.innerHTML = quizHtml();
+    else root.innerHTML = taskHtml();
+    root.scrollTop = 0;
+    if (state.tab === "task") paintJudge(false);
+    if (state.tab === "debug" && state.trace) paintStep();
+  }
+
+  function taskHtml() {
+    const item = level();
+    const stage = Lab.STAGE_META.find((s) => s.id === item.stage);
+    const draft = state.drafts[item.id] || "";
+    return (
+      '<p class="kicker">第 ' + item.stage + " 阶 · " + stage.name + " · 第 " + item.id + " / 24 关</p>" +
+      "<h2>" + escapeHtml(item.title) + "</h2>" +
+      '<p class="story">' + escapeHtml(item.story) + "</p>" +
+      '<p class="task">' + escapeHtml(item.task) + "</p>" +
+      '<p class="muted">工作表「' + escapeHtml(sheetLabel(item.sheet)) + "」· 按写在 " + item.target + " 的视角" +
+      (item.fill > 1 ? "，并向下填充 " + item.fill + " 行。" : "，只算这一格。") + "</p>" +
+      '<label class="muted" for="draft">你的公式</label>' +
+      '<textarea class="textin" id="draft" spellcheck="false">' + escapeHtml(draft) + "</textarea>" +
+      '<div class="row-actions">' +
+      '<button class="btn small" id="hint" type="button">分步提示</button>' +
+      '<button class="btn small" id="fill-answer" type="button">填入参考答案</button>' +
+      '<button class="btn small" id="clear-draft" type="button">清空重写</button>' +
+      '<button class="btn small" id="to-debug" type="button">逐步拆解</button>' +
+      (item.id < 24 ? '<button class="btn small" id="next-level" type="button">下一关</button>' : "") +
+      "</div>" +
+      '<p class="status" id="judge" aria-live="polite"></p>' +
+      '<div id="hintbox"></div>' +
+      '<div id="preview"></div>'
+    );
+  }
+
+  function sheetLabel(id) {
+    const found = Lab.SHEETS.find((sheet) => sheet.id === id);
+    return found ? found.label : id;
+  }
+
+  function debugHtml() {
+    const presets = Lab.PRESETS.map((item) => '<button type="button" data-preset="' + escapeAttr(item.name) + '">' + item.name + "</button>").join("");
+    return (
+      "<h2>逐步拆解</h2>" +
+      "<p class=\"task\">把嵌套公式拆开：先看最里面算出什么，再看它怎么替换进外层。可以用本关公式，也可以自己写。</p>" +
+      '<label class="muted" for="debug-sheet">计算时使用的工作表</label>' +
+      '<select class="field" id="debug-sheet">' +
+      Lab.SHEETS.map((sheet) => '<option value="' + sheet.id + '"' + (sheet.id === state.debugSheet ? " selected" : "") + ">" + sheet.label + "</option>").join("") +
+      "</select>" +
+      '<label class="muted" for="debug-formula">公式</label>' +
+      '<textarea class="textin" id="debug-formula" spellcheck="false">' + escapeHtml(state.debugFormula) + "</textarea>" +
+      '<div class="row-actions"><button class="btn primary small" id="run-trace" type="button">从内层开始看</button></div>' +
+      '<div id="trace-box"></div>' +
+      '<p class="muted">点一个函数名，先看它单独长什么样。</p>' +
+      '<div class="presets">' + presets + "</div>" +
+      '<p class="muted">本页能算的函数：' + Lab.FN_LIST + "。另外支持 DATE，用来配合 DATEDIF。</p>"
+    );
+  }
+
+  function quizHtml() {
+    const rows = Lab.SHORTCUTS.map((item) => "<li><span>" + escapeHtml(item.action) + "</span><kbd>" + escapeHtml(item.keys) + "</kbd></li>").join("");
+    const best = state.quizBest ? "最好成绩 " + state.quizBest + " / 8" : "还没有成绩";
+    return (
+      "<h2>快捷键速查</h2>" +
+      "<p class=\"task\">下面是 Excel 里最常用的一批。Mac 上把 Ctrl 换成 Command 即可。盲测时页面会拦截按键，避免误触发浏览器菜单。</p>" +
+      '<ul class="shortcut-list">' + rows + "</ul>" +
+      '<div class="quiz-box"><p class="kicker">盲测</p><p class="quiz-prompt" id="quiz-prompt">' +
+      (state.quiz ? escapeHtml(state.quiz.items[state.quiz.index].action) : "看动作，按快捷键。") +
+      '</p><p class="quiz-feedback" id="quiz-feedback">' + escapeHtml(state.quiz ? state.quiz.feedback : best) +
+      '</p><button class="btn primary" id="quiz-start" type="button">' + (state.quiz ? "重新开始 8 题" : "开始 8 题") + "</button></div>"
+    );
+  }
+
+  function paintJudge(storeDraft) {
+    const box = el("judge");
+    if (!box) return;
+    const item = level();
+    const draft = el("draft") ? el("draft").value : state.drafts[item.id] || "";
+    if (storeDraft) {
+      state.drafts[item.id] = draft;
+      save();
+    }
+    const shownHints = state.hints[item.id] || 0;
+    const hintBox = el("hintbox");
+    if (hintBox) {
+      hintBox.innerHTML = item.hints
+        .slice(0, shownHints)
+        .map((text, i) => '<p class="task">提示 ' + (i + 1) + "：" + escapeHtml(text) + "</p>")
+        .join("");
+    }
+    if (!String(draft).trim()) {
+      box.className = "status";
+      box.textContent = "写好后会立刻判断。等号可以写，中文括号、中文逗号也能识别。";
+      el("preview").innerHTML = "";
+      syncClear(item, false, true);
+      return;
+    }
+    const result = Lab.judge(item, draft);
+    box.className = "status " + (result.ok ? "ok" : "bad");
+    box.textContent = result.ok ? "通过。" + result.message : result.message;
+    const preview = el("preview");
+    if (preview) {
+      if (result.results && result.results.length > 1) {
+        const rows = result.results
+          .map((value, i) => "<tr><td>第 " + (i + 2) + " 行</td><td>" + escapeHtml(Lab.formatValue(value)) + "</td></tr>")
+          .join("");
+        preview.innerHTML = '<table class="preview"><thead><tr><th>填充位置</th><th>你的结果</th></tr></thead><tbody>' + rows + "</tbody></table>";
+      } else if (result.results && result.results.length === 1) {
+        preview.innerHTML = '<p class="muted">当前结果：' + escapeHtml(Lab.formatValue(result.results[0])) + "</p>";
+      } else preview.innerHTML = "";
+    }
+    syncClear(item, result.ok, false);
+  }
+
+  function syncClear(item, ok, empty) {
+    const had = !!state.cleared[item.id];
+    if (empty) return;
+    if (ok) state.cleared[item.id] = 1;
+    else delete state.cleared[item.id];
+    if (had !== !!state.cleared[item.id]) {
+      save();
+      renderChrome();
+      renderLevels();
+    }
+  }
+
+  function paintStep() {
+    const box = el("trace-box");
+    if (!box) return;
+    const trace = state.trace;
+    if (!trace) {
+      box.innerHTML = "";
+      return;
+    }
+    if (trace.error && (!trace.steps || !trace.steps.length)) {
+      box.innerHTML = '<p class="status bad">' + escapeHtml(trace.message) + "</p>";
+      return;
+    }
+    const steps = trace.steps || [];
+    if (!steps.length) {
+      box.innerHTML = '<p class="status">这个公式没有可以拆开的步骤。</p>';
+      return;
+    }
+    const index = Math.max(0, Math.min(state.step, steps.length - 1));
+    state.step = index;
+    const step = steps[index];
+    const formula = trace.formula || "";
+    const before = escapeHtml(formula.slice(0, step.start));
+    const mid = escapeHtml(formula.slice(step.start, step.end));
+    const after = escapeHtml(formula.slice(step.end));
+    box.innerHTML =
+      '<p class="step-meta">第 ' + (index + 1) + " / " + steps.length + " 步 · 内层先算</p>" +
+      '<div class="hl">' + before + "<mark>" + mid + "</mark>" + after + "</div>" +
+      '<p class="task">这一步算出：<b>' + escapeHtml(step.valueText || step.message || "") + "</b>" +
+      (step.error ? "。" + escapeHtml(step.message) : "") + "</p>" +
+      '<p class="muted">代入之后</p><div class="hl">' + escapeHtml(step.rewrite) + "</div>" +
+      '<div class="row-actions"><button class="btn small" id="step-prev" type="button"' + (index === 0 ? " disabled" : "") + '>上一步</button>' +
+      '<button class="btn small" id="step-next" type="button"' + (index === steps.length - 1 ? " disabled" : "") + ">下一步</button></div>";
+  }
+
+  function commitBar() {
+    const text = el("formula-bar").value.trim();
+    const key = Lab.addr(state.sel.col, state.sel.row);
+    const grid = state.wb[state.sheet];
+    if (!text) delete grid[key];
+    else if (text.startsWith("=") || text.startsWith("＝")) grid[key] = { v: null, f: text };
+    else if (/^-?\d+(\.\d+)?$/.test(text)) grid[key] = { v: Number(text), f: null };
+    else grid[key] = { v: text, f: null };
+    renderGrid();
+  }
+
+  function move(dc, dr) {
+    state.sel.col = Math.min(COLS, Math.max(1, state.sel.col + dc));
+    state.sel.row = Math.min(ROWS, Math.max(1, state.sel.row + dr));
+    el("formula-bar").value = rawText(state.sel.col, state.sel.row);
+    renderGrid();
+    const selected = document.querySelector("td.sel");
+    if (selected) selected.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }
+
+  function openLevel(id) {
+    state.levelId = id;
+    const item = level();
+    state.sheet = item.sheet;
+    state.tab = "task";
+    state.mobile = "task";
+    save();
+    renderChrome();
+    renderLevels();
+    renderSheets();
+    renderGrid();
+    const grid = el("grid");
+    if (grid) {
+      grid.scrollTop = 0;
+      grid.scrollLeft = 0;
+    }
+    renderSide();
+  }
+
+  function runTrace() {
+    const field = el("debug-formula");
+    const sheet = el("debug-sheet");
+    if (field) state.debugFormula = field.value;
+    if (sheet) state.debugSheet = sheet.value;
+    state.trace = Lab.traceFormula(state.debugFormula, state.debugSheet);
+    state.step = 0;
+    paintStep();
+  }
+
+  function keySig(event) {
+    const parts = [];
+    if (event.ctrlKey || event.metaKey) parts.push("Ctrl");
+    if (event.altKey) parts.push("Alt");
+    if (event.shiftKey) parts.push("Shift");
+    let key = event.key;
+    if (key === " ") key = "Space";
+    if (key === "Esc") key = "Escape";
+    if (key.length === 1) key = key.toUpperCase();
+    if (!["Control", "Shift", "Alt", "Meta"].includes(event.key)) parts.push(key);
+    return parts.join("+");
+  }
+
+  function accepts(shortcut, sig) {
+    if (shortcut.keys === sig) return true;
+    return (shortcut.alt || []).indexOf(sig) !== -1;
+  }
+
+  function startQuiz() {
+    const pool = Lab.SHORTCUTS.slice();
+    for (let i = pool.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      const tmp = pool[i];
+      pool[i] = pool[j];
+      pool[j] = tmp;
+    }
+    state.quiz = { items: pool.slice(0, 8), index: 0, score: 0, feedback: "按下这一题对应的快捷键。" };
+    state.tab = "quiz";
+    state.mobile = "quiz";
+    renderChrome();
+    renderSide();
+  }
+
+  function onQuizKey(event) {
+    if (!state.quiz || state.tab !== "quiz") return false;
+    const target = event.target;
+    if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.tagName === "SELECT")) return false;
+    const sig = keySig(event);
+    if (sig === "Ctrl" || sig === "Alt" || sig === "Shift" || sig === "") return false;
+    event.preventDefault();
+    const current = state.quiz.items[state.quiz.index];
+    const ok = accepts(current, sig);
+    if (ok) state.quiz.score += 1;
+    state.quiz.feedback = ok ? "对，是 " + current.keys + "。" : "这次是 " + sig + "，这一题的答案是 " + current.keys + "。";
+    state.quiz.index += 1;
+    if (state.quiz.index >= state.quiz.items.length) {
+      const score = state.quiz.score;
+      if (score > state.quizBest) state.quizBest = score;
+      save();
+      state.quiz.feedback = "本轮 " + score + " / 8。" + (score === 8 ? "全部记住了。" : "错的可以再看上面的速查。");
+      state.quiz.index = state.quiz.items.length - 1;
+      renderSide();
+      const feedback = el("quiz-feedback");
+      if (feedback) feedback.textContent = "本轮 " + score + " / 8。" + (score === 8 ? "全部记住了。" : "错的可以再看上面的速查。");
+      state.quiz = null;
+      return true;
+    }
+    renderSide();
+    return true;
+  }
+
+  function openReport() {
+    const report = Lab.runSelfCheck();
+    const lines = [];
+    lines.push('<p class="report-line ' + (report.levelPass === report.levelTotal ? "ok" : "bad") + '">关卡标准答案 ' + report.levelPass + " / " + report.levelTotal + "</p>");
+    lines.push('<p class="report-line ' + (report.wrongPass === report.wrongTotal ? "ok" : "bad") + '">故意写错的公式被拦住 ' + report.wrongPass + " / " + report.wrongTotal + "</p>");
+    lines.push('<p class="report-line ' + (report.extPass === report.extTotal ? "ok" : "bad") + '">函数抽检 ' + report.extPass + " / " + report.extTotal + "</p>");
+    if (report.ok) {
+      lines.push("<p>24 关的标准答案都算出了独立核对过的结果。3 条故意写错的公式没有被放行：缺括号、参数个数不对、以及能算但答错。判题器不是永远显示通过。</p>");
+    } else {
+      lines.push('<p class="report-line bad">自检没有全绿，请不要把这一版当成可用引擎。</p>');
+      const fails = []
+        .concat(report.levels.filter((item) => !item.ok).map((item) => "第 " + item.id + " 关 " + item.title + "：" + item.message))
+        .concat(report.wrong.filter((item) => !item.rejected).map((item) => "错误公式未被拦截：" + item.formula))
+        .concat(report.extended.filter((item) => !item.ok).map((item) => item.note + " 得到 " + item.got + "，期望 " + item.expected));
+      lines.push("<ul class=\"fail-list\">" + fails.map((text) => "<li>" + escapeHtml(text) + "</li>").join("") + "</ul>");
+    }
+    report.wrong.forEach((item) => {
+      lines.push('<p class="muted">拦截「' + escapeHtml(item.why) + "」：" + escapeHtml(item.message) + "</p>");
+    });
+    el("report").innerHTML = lines.join("");
+    el("modal").hidden = false;
+  }
+
+  async function downloadFile() {
+    try {
+      const response = await fetch(location.href);
+      if (!response.ok) throw new Error("status");
+      const text = await response.text();
+      const blob = new Blob([text], { type: "text/html;charset=utf-8" });
+      const link = document.createElement("a");
+      link.href = URL.createObjectURL(blob);
+      link.download = "excel-formula-lab.html";
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+    } catch (e) {
+      window.alert("当前已经是离线页面。用浏览器的「另存为」就能保存这一份文件。");
+    }
+  }
+
+  function bind() {
+    document.body.addEventListener("click", (event) => {
+      const target = event.target.closest("button");
+      if (!target) {
+        const cell = event.target.closest("td[data-c]");
+        if (cell) {
+          state.sel.col = Number(cell.dataset.c);
+          state.sel.row = Number(cell.dataset.r);
+          el("formula-bar").value = rawText(state.sel.col, state.sel.row);
+          renderGrid();
+          el("grid").focus();
+        }
+        return;
+      }
+      if (target.dataset.level) openLevel(Number(target.dataset.level));
+      else if (target.dataset.sheet) {
+        state.sheet = target.dataset.sheet;
+        state.sel = { col: 1, row: 1 };
+        el("formula-bar").value = rawText(1, 1);
+        save();
+        renderSheets();
+        renderGrid();
+      } else if (target.dataset.mobile) {
+        state.mobile = target.dataset.mobile;
+        if (state.mobile === "debug" || state.mobile === "quiz" || state.mobile === "task") state.tab = state.mobile;
+        renderChrome();
+        renderSide();
+      } else if (target.dataset.tab) {
+        state.tab = target.dataset.tab;
+        state.mobile = target.dataset.tab;
+        renderChrome();
+        renderSide();
+      } else if (target.dataset.preset) {
+        const preset = Lab.PRESETS.find((item) => item.name === target.dataset.preset);
+        if (!preset) return;
+        state.debugFormula = preset.formula;
+        state.debugSheet = preset.sheet;
+        state.tab = "debug";
+        renderSide();
+        runTrace();
+      } else if (target.id === "selfcheck") openReport();
+      else if (target.id === "download") downloadFile();
+      else if (target.id === "modal-close") el("modal").hidden = true;
+      else if (target.id === "reset-sheet") {
+        const fresh = Lab.createWorkbook();
+        state.wb[state.sheet] = fresh[state.sheet];
+        renderGrid();
+      } else if (target.id === "toggle-formula") {
+        state.showFormulas = !state.showFormulas;
+        renderChrome();
+        renderGrid();
+      } else if (target.id === "hint") {
+        const item = level();
+        state.hints[item.id] = Math.min(item.hints.length, (state.hints[item.id] || 0) + 1);
+        paintJudge(false);
+      } else if (target.id === "fill-answer") {
+        const item = level();
+        state.drafts[item.id] = item.answer;
+        el("draft").value = item.answer;
+        paintJudge(true);
+        const box = el("judge");
+        if (box && box.classList.contains("ok")) box.textContent += " 这是参考答案，清空后再默写一遍会更牢。";
+      } else if (target.id === "clear-draft") {
+        const item = level();
+        state.drafts[item.id] = "";
+        el("draft").value = "";
+        paintJudge(true);
+      } else if (target.id === "to-debug") {
+        const item = level();
+        const draft = el("draft") ? el("draft").value : "";
+        state.debugFormula = draft.trim() ? draft : item.answer;
+        state.debugSheet = item.sheet;
+        state.tab = "debug";
+        state.mobile = "debug";
+        renderChrome();
+        renderSide();
+        runTrace();
+      } else if (target.id === "next-level") openLevel(Math.min(24, state.levelId + 1));
+      else if (target.id === "run-trace") runTrace();
+      else if (target.id === "step-prev") {
+        state.step -= 1;
+        paintStep();
+      } else if (target.id === "step-next") {
+        state.step += 1;
+        paintStep();
+      } else if (target.id === "quiz-start") {
+        target.blur();
+        startQuiz();
+      }
+    });
+
+    document.body.addEventListener("input", (event) => {
+      if (event.target.id === "draft") paintJudge(true);
+      if (event.target.id === "debug-formula") state.debugFormula = event.target.value;
+      if (event.target.id === "debug-sheet") state.debugSheet = event.target.value;
+    });
+
+    document.body.addEventListener("dblclick", (event) => {
+      if (event.target.closest("td[data-c]")) {
+        const bar = el("formula-bar");
+        bar.focus();
+        bar.select();
+      }
+    });
+
+    el("formula-bar").addEventListener("keydown", (event) => {
+      if (event.key === "Enter") {
+        event.preventDefault();
+        commitBar();
+        move(0, event.shiftKey ? -1 : 1);
+        el("grid").focus();
+      } else if (event.key === "Tab") {
+        event.preventDefault();
+        commitBar();
+        move(event.shiftKey ? -1 : 1, 0);
+        el("grid").focus();
+      } else if (event.key === "Escape") {
+        event.preventDefault();
+        el("formula-bar").value = rawText(state.sel.col, state.sel.row);
+        el("grid").focus();
+      }
+    });
+
+    document.addEventListener("keydown", (event) => {
+      const modal = el("modal");
+      if (modal && !modal.hidden) {
+        if (event.key === "Escape") modal.hidden = true;
+        return;
+      }
+      if (onQuizKey(event)) return;
+      const target = event.target;
+      const typing = target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.tagName === "SELECT");
+      if (typing) return;
+      if (event.key === "F2") {
+        event.preventDefault();
+        el("formula-bar").focus();
+        el("formula-bar").select();
+        return;
+      }
+      if ((event.ctrlKey || event.metaKey) && event.key === "`") {
+        event.preventDefault();
+        state.showFormulas = !state.showFormulas;
+        renderChrome();
+        renderGrid();
+        return;
+      }
+      if ((event.ctrlKey || event.metaKey) && event.key === "PageDown") {
+        event.preventDefault();
+        const ids = Lab.SHEETS.map((sheet) => sheet.id);
+        state.sheet = ids[(ids.indexOf(state.sheet) + 1) % ids.length];
+        renderSheets();
+        renderGrid();
+        return;
+      }
+      if ((event.ctrlKey || event.metaKey) && event.key === "PageUp") {
+        event.preventDefault();
+        const ids = Lab.SHEETS.map((sheet) => sheet.id);
+        state.sheet = ids[(ids.indexOf(state.sheet) - 1 + ids.length) % ids.length];
+        renderSheets();
+        renderGrid();
+        return;
+      }
+      const arrows = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] };
+      if (arrows[event.key]) {
+        event.preventDefault();
+        move(arrows[event.key][0], arrows[event.key][1]);
+        return;
+      }
+      if (event.key === "Delete" || event.key === "Backspace") {
+        event.preventDefault();
+        delete state.wb[state.sheet][Lab.addr(state.sel.col, state.sel.row)];
+        el("formula-bar").value = "";
+        renderGrid();
+        return;
+      }
+      if (event.key === "Enter") {
+        event.preventDefault();
+        el("formula-bar").focus();
+      }
+    });
+  }
+
+  window.addEventListener("resize", () => renderChrome());
+  load();
+  if (!Lab.LEVELS.some((item) => item.id === state.levelId)) state.levelId = 1;
+  state.sheet = level().sheet;
+  shell();
+  bind();
+  renderChrome();
+  renderLevels();
+  renderSheets();
+  el("formula-bar").value = rawText(state.sel.col, state.sel.row);
+  renderGrid();
+  renderSide();
+})();
+
+</script>
+</body>
+</html>
