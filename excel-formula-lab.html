@@ -3,24 +3,24 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="color-scheme" content="dark">
+<meta name="color-scheme" content="light">
 <title>Excel 公式靶场</title>
 <style>
 :root {
-  --bg: #121411;
-  --bg-elevated: #1a1d18;
-  --bg-subtle: #22261f;
-  --fg: #e6e8e2;
-  --fg-muted: #a3a89e;
-  --fg-subtle: #73786e;
-  --border: rgba(230, 232, 226, 0.12);
-  --border-strong: rgba(230, 232, 226, 0.22);
-  --accent: #dfe3d6;
-  --accent-fg: #141610;
-  --ok: #9bb892;
-  --bad: #d08b84;
-  --select: rgba(223, 227, 214, 0.14);
-  --header: #1e221c;
+  --bg: #ffffff;
+  --bg-elevated: #f6f7f4;
+  --bg-subtle: #eef1ea;
+  --fg: #1c1f1a;
+  --fg-muted: #5c6158;
+  --fg-subtle: #7a8076;
+  --border: rgba(28, 31, 26, 0.1);
+  --border-strong: rgba(28, 31, 26, 0.18);
+  --accent: #243026;
+  --accent-fg: #f7f8f5;
+  --ok: #1f6b3a;
+  --bad: #a33b34;
+  --select: rgba(31, 107, 58, 0.12);
+  --header: #f3f5f1;
   --radius-sm: 8px;
   --radius-md: 12px;
   --radius-lg: 24px;
@@ -99,7 +99,7 @@ button:disabled { cursor: not-allowed; opacity: 0.45; }
 .btn:hover { background: var(--bg-subtle); }
 .btn:active { transform: scale(0.98); }
 .btn.primary { background: var(--accent); color: var(--accent-fg); border-color: transparent; }
-.btn.primary:hover { background: #f3f5ee; }
+.btn.primary:hover { background: #1a241c; }
 .btn.small { min-height: 36px; padding: 0 var(--space-3); font-size: 0.875rem; }
 
 .mobile-tabs {
@@ -258,6 +258,7 @@ table.sheet { border-collapse: separate; border-spacing: 0; min-width: 100%; }
 .sheet td { background: var(--bg); font-variant-numeric: tabular-nums; cursor: cell; min-width: 84px; }
 .sheet td.num { text-align: right; }
 .sheet td.sel { background: var(--select); box-shadow: inset 0 0 0 1.5px var(--accent); }
+.sheet td.inrange { background: var(--select); }
 .sheet td.err { color: var(--bad); }
 .grid-foot { padding: 0 var(--space-4) var(--space-3); }
 
@@ -273,6 +274,23 @@ table.sheet { border-collapse: separate; border-spacing: 0; min-width: 100%; }
   font-family: var(--mono);
   font-size: 0.875rem;
   line-height: 1.45;
+}
+.formula-field { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-2); }
+.takeaway { display: block; margin-top: 8px; color: var(--fg); font-weight: 500; }
+.cheat { display: flex; flex-direction: column; gap: 8px; padding-bottom: 14px; border-bottom: 1px solid var(--border); }
+.cheat:last-child { border-bottom: 0; padding-bottom: 0; }
+.cheat h3 { margin: 0; font-size: 1rem; font-weight: 600; }
+.cheat p { margin: 0; color: var(--fg); }
+.skel {
+  margin: 0;
+  font-family: var(--mono);
+  font-size: 0.8125rem;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: var(--space-3);
 }
 .row-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 .status {
@@ -354,7 +372,7 @@ kbd {
 .modal {
   position: fixed;
   inset: 0;
-  background: rgba(10, 12, 9, 0.72);
+  background: rgba(28, 31, 26, 0.28);
   display: grid;
   place-items: center;
   padding: var(--space-4);
@@ -364,13 +382,14 @@ kbd {
   width: min(560px, 100%);
   max-height: min(80dvh, 720px);
   overflow: auto;
-  background: var(--bg-elevated);
+  background: #ffffff;
   color: var(--fg);
   border: 1px solid var(--border-strong);
   border-radius: 32px;
   padding: var(--space-5);
-  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.28);
+  box-shadow: 0 24px 60px rgba(28, 31, 26, 0.12);
 }
+.modal-card.wide { width: min(720px, 100%); }
 .modal-card h2 { margin: 0 0 var(--space-3); font-size: 1.25rem; font-weight: 600; }
 .report-line { margin: 0 0 var(--space-2); }
 .report-line.ok { color: var(--ok); }
@@ -2396,6 +2415,36 @@ kbd {
     },
   ];
 
+  const TAKEAWAYS = {
+    1: "SUM 负责把一片区域加总。冒号的意思是从起点一直加到终点，比如 H2:H13。",
+    2: "AVERAGE 直接求平均。不要自己先 SUM 再除，空单元格它本来就不会算进去。",
+    3: "COUNT 只数数字。文字、空单元格都不算，所以它适合检查「这一列是不是都是数」。",
+    4: "COUNTA 数的是非空。格子里只要有字就算一个，和 COUNT 正好相反。",
+    5: "COUNTIF 只有两个参数：先写到哪里去数，再写满足什么条件。文字条件要加英文双引号。",
+    6: "脏文本先 TRIM 洗干净，再用 LEFT、MID、RIGHT 截。CONCAT 负责拼回去。没写 $ 的引用会跟着行往下走。",
+    7: "SUMIF 的顺序是：条件区域、条件、求和区域。要求和的那一列写在最后。",
+    8: "SUMIFS 和 SUMIF 顺序相反：求和区域放第一位，后面每两个参数是一对「条件区域, 条件」。",
+    9: "IF 固定三个位置：条件、成立时显示什么、不成立时显示什么。比较不用引号，文字结果要加引号。",
+    10: "嵌套 IF 要从最高档写起。先写 ≥90，再写 ≥80，否则高分会先被低档条件截走。",
+    11: "IFS 按对往下查，没有单独的「否则」。最后写 TRUE 和兜底结果，就等于否则。",
+    12: "AND 要求括号里每个条件都成立。把它放进 IF 的第一个位置，就是「同时满足才算」。",
+    13: "VLOOKUP 第四个参数写 FALSE 才是精确匹配。$ 写在谁前面，谁就不跟着填充乱跑。",
+    14: "查出来的系数可以直接参加运算。乘法写在 VLOOKUP 外面，查找表继续用 $ 锁住。",
+    15: "INDEX 负责取值，MATCH 负责找第几行。MATCH 第三个参数写 0，意思同样是精确匹配。",
+    16: "双向查找给 INDEX 两个 MATCH：一个找行，一个找列。行头、列头、矩阵都用 $ 锁住。",
+    17: "XLOOKUP 就三样：找什么、在哪一列找、返回哪一列。别的表写成「表名!区域」，区域用 $。",
+    18: "XLOOKUP 的第四个参数是找不到时显示什么。写上它，就不会冒出一串报错。",
+    19: "先用 IF 把不该算的状态挡成 0，成立时再写乘法。条件是门卫，计算放在门里面。",
+    20: "多条件加总用 SUMIFS。求和列放最前，销售员一对，订单状态再一对。",
+    21: "DATEDIF 的 \"Y\" 表示整年，不满一年就是 0。TEXT 把数字变成文本，再 CONCAT 上「年」。",
+    22: "AND 是「同时」，OR 是「有一个就行」。两种坏情况用 OR 包起来，再交给 IF。",
+    23: "IFS 的书写顺序就是优先级。更严重的情况写在前面，最后用 TRUE 兜底成正常。",
+    24: "长公式就是把会的零件接起来：IF 先挡住不合格，乘法算出金额，INDEX 加两个 MATCH 加上运费。",
+  };
+  LEVELS.forEach((level) => {
+    level.takeaway = TAKEAWAYS[level.id] || "";
+  });
+
   const STAGE_META = [
     { id: 1, name: "小白入门", blurb: "加总、平均、计数，以及把脏文本洗干净。" },
     { id: 2, name: "职场主力", blurb: "多条件求和，还有 IF、IFS、AND 的分支。" },
@@ -2634,6 +2683,8 @@ kbd {
     sheet: "考勤",
     wb: Lab.createWorkbook(),
     sel: { col: 1, row: 1 },
+    anchor: { col: 1, row: 1 },
+    caret: null,
     showFormulas: false,
     levelId: 1,
     cleared: {},
@@ -2724,6 +2775,8 @@ kbd {
       '<header class="top">' +
       '<div class="brand"><span class="mark">' + mark + '</span><div><h1>公式靶场</h1><p>Excel 从小白到大牛 · 断网双击也能练</p></div></div>' +
       '<div class="top-actions"><span class="score" id="score"></span>' +
+      '<button class="btn" id="cheatsheet" type="button">函数速查</button>' +
+      '<button class="btn" id="reset-all" type="button">重置全部进度</button>' +
       '<button class="btn" id="download" type="button">下载离线文件</button>' +
       '<button class="btn primary" id="selfcheck" type="button">一键自检 24 关</button></div></header>' +
       '<nav class="mobile-tabs" id="mobile-tabs"></nav>' +
@@ -2737,11 +2790,11 @@ kbd {
       '<div class="formula-row"><div class="namebox" id="namebox">A1</div><input class="formula-bar" id="formula-bar" aria-label="编辑栏" placeholder="选中单元格后输入，例如 =SUM(H2:H13)"></div>' +
       '<p class="value-line" id="value-line"></p>' +
       '<div class="grid-scroll" id="grid" tabindex="0"></div>' +
-      '<p class="grid-foot muted">方向键移动，Enter 确认，F2 编辑，Delete 清除。判题用原始样本，改这张表不会影响对错。</p></section>' +
+      '<p class="grid-foot muted">单击选中，按住 Shift 再点可选一片区域。方向键移动，Enter 确认，F2 编辑，Delete 清除。判题用原始样本，改这张表不会影响对错。</p></section>' +
       '<section class="pane pane-side" id="pane-side">' +
       '<div class="side-head"><div class="seg" id="seg"></div></div>' +
       '<div class="pane-scroll" id="side"></div></section></div></div>' +
-      '<div class="modal" id="modal" hidden><div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modal-title"><h2 id="modal-title">自检报告</h2><div id="report"></div><div class="row-actions"><button class="btn primary" id="modal-close" type="button">关闭</button></div></div></div>';
+      '<div class="modal" id="modal" hidden><div class="modal-card" id="modal-card" role="dialog" aria-modal="true" aria-labelledby="modal-title"><h2 id="modal-title">自检报告</h2><div id="report"></div><div class="row-actions" id="modal-actions"><button class="btn primary" id="modal-close" type="button">关闭</button></div></div></div>';
   }
 
   function clearedCount() {
@@ -2809,20 +2862,45 @@ kbd {
     el("chips").innerHTML = help.map((item) => '<span class="chip">' + item[0] + " " + item[1] + "</span>").join("");
   }
 
+  function bounds() {
+    const a = state.anchor || state.sel;
+    const b = state.sel;
+    return {
+      c1: Math.min(a.col, b.col),
+      c2: Math.max(a.col, b.col),
+      r1: Math.min(a.row, b.row),
+      r2: Math.max(a.row, b.row),
+    };
+  }
+
+  function selectionAddress(targetSheet) {
+    const box = bounds();
+    const start = Lab.addr(box.c1, box.r1);
+    const end = Lab.addr(box.c2, box.r2);
+    const ref = start === end ? start : start + ":" + end;
+    if (targetSheet && state.sheet !== targetSheet) return state.sheet + "!" + ref;
+    return ref;
+  }
+
   function renderGrid() {
     state.wb._cycle = (state.wb._cycle || 1) + 1;
     const sel = state.sel;
-    el("namebox").textContent = Lab.addr(sel.col, sel.row);
+    const box = bounds();
+    el("namebox").textContent = selectionAddress("");
     let html = '<table class="sheet"><thead><tr><th class="corner"></th>';
     for (let c = 1; c <= COLS; c++) {
-      html += '<th class="colh' + (c === sel.col ? " on" : "") + '">' + Lab.numToCol(c) + "</th>";
+      const on = c >= box.c1 && c <= box.c2;
+      html += '<th class="colh' + (on ? " on" : "") + '">' + Lab.numToCol(c) + "</th>";
     }
     html += "</tr></thead><tbody>";
     for (let r = 1; r <= ROWS; r++) {
-      html += '<tr><th class="rowh' + (r === sel.row ? " on" : "") + '">' + r + "</th>";
+      const rowOn = r >= box.r1 && r <= box.r2;
+      html += '<tr><th class="rowh' + (rowOn ? " on" : "") + '">' + r + "</th>";
       for (let c = 1; c <= COLS; c++) {
         const view = shown(c, r);
-        const cls = [c === sel.col && r === sel.row ? "sel" : "", view.err ? "err" : "", /^-?\d+(\.\d+)?$/.test(view.text) ? "num" : ""]
+        const active = c === sel.col && r === sel.row;
+        const inRange = c >= box.c1 && c <= box.c2 && r >= box.r1 && r <= box.r2;
+        const cls = [active ? "sel" : "", !active && inRange ? "inrange" : "", view.err ? "err" : "", /^-?\d+(\.\d+)?$/.test(view.text) ? "num" : ""]
           .filter(Boolean)
           .join(" ");
         const title = view.title ? ' title="' + escapeAttr(view.title) + '"' : "";
@@ -2883,7 +2961,10 @@ kbd {
       '<p class="muted">工作表「' + escapeHtml(sheetLabel(item.sheet)) + "」· 按写在 " + item.target + " 的视角" +
       (item.fill > 1 ? "，并向下填充 " + item.fill + " 行。" : "，只算这一格。") + "</p>" +
       '<label class="muted" for="draft">你的公式</label>' +
+      '<div class="formula-field">' +
       '<textarea class="textin" id="draft" spellcheck="false">' + escapeHtml(draft) + "</textarea>" +
+      '<button class="btn small" id="insert-ref" type="button">插入当前选中单元格</button>' +
+      "</div>" +
       '<div class="row-actions">' +
       '<button class="btn small" id="hint" type="button">分步提示</button>' +
       '<button class="btn small" id="fill-answer" type="button">填入参考答案</button>' +
@@ -2912,7 +2993,10 @@ kbd {
       Lab.SHEETS.map((sheet) => '<option value="' + sheet.id + '"' + (sheet.id === state.debugSheet ? " selected" : "") + ">" + sheet.label + "</option>").join("") +
       "</select>" +
       '<label class="muted" for="debug-formula">公式</label>' +
+      '<div class="formula-field">' +
       '<textarea class="textin" id="debug-formula" spellcheck="false">' + escapeHtml(state.debugFormula) + "</textarea>" +
+      '<button class="btn small" id="insert-ref-debug" type="button">插入当前选中单元格</button>' +
+      "</div>" +
       '<div class="row-actions"><button class="btn primary small" id="run-trace" type="button">从内层开始看</button></div>' +
       '<div id="trace-box"></div>' +
       '<p class="muted">点一个函数名，先看它单独长什么样。</p>' +
@@ -2961,7 +3045,12 @@ kbd {
     }
     const result = Lab.judge(item, draft);
     box.className = "status " + (result.ok ? "ok" : "bad");
-    box.textContent = result.ok ? "通过。" + result.message : result.message;
+    if (result.ok) {
+      box.innerHTML = "通过。" + escapeHtml(result.message) +
+        (item.takeaway ? '<span class="takeaway">本关收获：' + escapeHtml(item.takeaway) + "</span>" : "");
+    } else {
+      box.textContent = result.message;
+    }
     const preview = el("preview");
     if (preview) {
       if (result.results && result.results.length > 1) {
@@ -3033,9 +3122,10 @@ kbd {
     renderGrid();
   }
 
-  function move(dc, dr) {
+  function move(dc, dr, extend) {
     state.sel.col = Math.min(COLS, Math.max(1, state.sel.col + dc));
     state.sel.row = Math.min(ROWS, Math.max(1, state.sel.row + dr));
+    if (!extend) state.anchor = { col: state.sel.col, row: state.sel.row };
     el("formula-bar").value = rawText(state.sel.col, state.sel.row);
     renderGrid();
     const selected = document.querySelector("td.sel");
@@ -3132,6 +3222,114 @@ kbd {
     return true;
   }
 
+  function showModal(title, html, actions, wide) {
+    el("modal-title").textContent = title;
+    el("report").innerHTML = html;
+    el("modal-card").classList.toggle("wide", !!wide);
+    el("modal-actions").innerHTML = actions;
+    el("modal").hidden = false;
+  }
+
+  function cheatsheetHtml() {
+    return (
+      '<section class="cheat"><h3>SUMIF 和 SUMIFS，参数顺序是反的</h3>' +
+      "<p>SUMIF 只处理一个条件，顺序是：先写去哪一列判断，再写条件，最后才写要求和的那一列。口诀：条件在前，求和在后。</p>" +
+      "<p>SUMIFS 能写很多个条件，求和区域反而放到第一位。从第二个参数开始，必须成对出现：条件区域、条件、条件区域、条件。谁多写了谁少写了，都会报参数个数不对。</p>" +
+      '<pre class="skel">=SUMIF(C2:C13,"销售",H2:H13)\n=SUMIFS(H2:H13,C2:C13,"销售",I2:I13,">=80")</pre></section>' +
+      '<section class="cheat"><h3>VLOOKUP 为什么必须写 FALSE，以及 $ 锁谁</h3>' +
+      "<p>第四个参数 FALSE 表示精确匹配：找不到一模一样的，就报错，不会偷偷找一个「差不多」的。写成 TRUE 或干脆不写，Excel 会按近似匹配，部门、姓名这种文本几乎一定会找错行。</p>" +
+      "<p>$ 写在谁前面，谁就被钉住。$A$1 行和列都不动；$A1 只锁列，行还会跟着填充变；A$1 只锁行，列会变。查找表几乎总是要写成 $N$2:$O$5，免得往下拉时整张表跟着跑。</p>" +
+      '<pre class="skel">=VLOOKUP(C2,$N$2:$O$5,2,FALSE)</pre></section>' +
+      '<section class="cheat"><h3>INDEX + MATCH，以及 XLOOKUP 的骨架</h3>' +
+      "<p>INDEX 负责「从哪一列取出第几行」，MATCH 负责「这个值在第几行」。MATCH 的第三个参数写 0，同样是精确匹配。双向查找就再加一个 MATCH 去找列号。</p>" +
+      "<p>XLOOKUP 把这三件事写成一行：找什么、在哪一列找、返回哪一列。第四个参数可选，专门写找不到时显示什么。跨表时在区域前面加表名和感叹号。</p>" +
+      '<pre class="skel">=INDEX($O$2:$O$5,MATCH(C2,$N$2:$N$5,0))\n=INDEX($L$17:$O$20,MATCH(D2,$K$17:$K$20,0),MATCH(H2,$L$16:$O$16,0))\n=XLOOKUP(C2,考勤!$B$2:$B$13,考勤!$H$2:$H$13,"未建档")</pre></section>' +
+      '<section class="cheat"><h3>文本和日期，先洗再截，再拼</h3>' +
+      "<p>TRIM 去掉两端空格，并把中间连续空格收成一个。LEFT 从左边取几个字，RIGHT 从右边取，MID 从第几个字开始取几个。LEN 数的是字符个数，空格也算。</p>" +
+      "<p>TEXT 把数字或日期套上显示格式，结果是文本。DATEDIF 算两个日期相差的整年 Y、整月 M 或整天 D。结束日还没满一整年，Y 就是 0，不会四舍五入。</p>" +
+      '<pre class="skel">=TRIM(K2)\n=LEFT(TRIM(K2),1)\n=MID(TRIM(K2),2,5)\n=RIGHT(A2,3)\n=TEXT(1234.5,"#,##0.00")\n=CONCAT(TEXT(DATEDIF(D2,"2024-12-31","Y"),"0"),"年")</pre></section>'
+    );
+  }
+
+  function openCheatsheet() {
+    showModal("函数速查", cheatsheetHtml(), '<button class="btn primary" id="modal-close" type="button">关闭</button>', true);
+  }
+
+  function openResetConfirm() {
+    showModal(
+      "重置全部进度",
+      "<p>通关记录和每一关还没写完的草稿都会清掉，快捷键最好成绩也一起清掉。表格里改过的格子会恢复成样本。这个操作不能撤销。</p>",
+      '<button class="btn" id="modal-close" type="button">取消</button><button class="btn primary" id="modal-reset" type="button">确认重置</button>',
+      false,
+    );
+  }
+
+  function resetAll() {
+    state.cleared = {};
+    state.drafts = {};
+    state.hints = {};
+    state.quizBest = 0;
+    state.quiz = null;
+    state.levelId = 1;
+    state.trace = null;
+    state.wb = Lab.createWorkbook();
+    state.sheet = level().sheet;
+    state.tab = "task";
+    state.mobile = "task";
+    state.anchor = { col: 1, row: 1 };
+    state.sel = { col: 1, row: 1 };
+    state.caret = null;
+    try {
+      localStorage.removeItem(STORE);
+    } catch (e) {
+      /* private mode */
+    }
+    el("modal").hidden = true;
+    renderChrome();
+    renderLevels();
+    renderSheets();
+    el("formula-bar").value = rawText(1, 1);
+    renderGrid();
+    renderSide();
+  }
+
+  function rememberCaret(target) {
+    if (!target || (target.id !== "draft" && target.id !== "debug-formula")) return;
+    state.caret = { id: target.id, start: target.selectionStart, end: target.selectionEnd };
+  }
+
+  function insertRef(fieldId) {
+    const field = el(fieldId);
+    if (!field) return;
+    const targetSheet = fieldId === "debug-formula" ? (el("debug-sheet") ? el("debug-sheet").value : state.debugSheet) : level().sheet;
+    const text = selectionAddress(targetSheet);
+    let start = field.value.length;
+    let end = start;
+    if (document.activeElement === field) {
+      start = field.selectionStart;
+      end = field.selectionEnd;
+    } else if (state.caret && state.caret.id === fieldId) {
+      start = Math.min(state.caret.start, field.value.length);
+      end = Math.min(state.caret.end, field.value.length);
+    }
+    field.value = field.value.slice(0, start) + text + field.value.slice(end);
+    const pos = start + text.length;
+    field.focus();
+    field.setSelectionRange(pos, pos);
+    state.caret = { id: fieldId, start: pos, end: pos };
+    if (fieldId === "draft") paintJudge(true);
+    else state.debugFormula = field.value;
+  }
+
+  function offlineSaveHint() {
+    showModal(
+      "这一份已经在你电脑上",
+      "<p>你现在打开的就是离线文件，不用再下载一次。</p><p>想多留一份：用浏览器菜单「文件 → 另存为」，文件名以 .html 结尾。断网之后双击就能打开。</p>",
+      '<button class="btn primary" id="modal-close" type="button">知道了</button>',
+      false,
+    );
+  }
+
   function openReport() {
     const report = Lab.runSelfCheck();
     const lines = [];
@@ -3151,15 +3349,19 @@ kbd {
     report.wrong.forEach((item) => {
       lines.push('<p class="muted">拦截「' + escapeHtml(item.why) + "」：" + escapeHtml(item.message) + "</p>");
     });
-    el("report").innerHTML = lines.join("");
-    el("modal").hidden = false;
+    showModal("自检报告", lines.join(""), '<button class="btn primary" id="modal-close" type="button">关闭</button>', false);
   }
 
   async function downloadFile() {
+    if (location.protocol === "file:") {
+      offlineSaveHint();
+      return;
+    }
     try {
       const response = await fetch(location.href);
       if (!response.ok) throw new Error("status");
       const text = await response.text();
+      if (text.indexOf("ExcelLab") < 0) throw new Error("shell");
       const blob = new Blob([text], { type: "text/html;charset=utf-8" });
       const link = document.createElement("a");
       link.href = URL.createObjectURL(blob);
@@ -3168,7 +3370,7 @@ kbd {
       link.click();
       link.remove();
     } catch (e) {
-      window.alert("当前已经是离线页面。用浏览器的「另存为」就能保存这一份文件。");
+      offlineSaveHint();
     }
   }
 
@@ -3178,9 +3380,11 @@ kbd {
       if (!target) {
         const cell = event.target.closest("td[data-c]");
         if (cell) {
-          state.sel.col = Number(cell.dataset.c);
-          state.sel.row = Number(cell.dataset.r);
-          el("formula-bar").value = rawText(state.sel.col, state.sel.row);
+          const col = Number(cell.dataset.c);
+          const row = Number(cell.dataset.r);
+          state.sel = { col: col, row: row };
+          if (!event.shiftKey) state.anchor = { col: col, row: row };
+          el("formula-bar").value = rawText(col, row);
           renderGrid();
           el("grid").focus();
         }
@@ -3190,6 +3394,7 @@ kbd {
       else if (target.dataset.sheet) {
         state.sheet = target.dataset.sheet;
         state.sel = { col: 1, row: 1 };
+        state.anchor = { col: 1, row: 1 };
         el("formula-bar").value = rawText(1, 1);
         save();
         renderSheets();
@@ -3213,7 +3418,12 @@ kbd {
         renderSide();
         runTrace();
       } else if (target.id === "selfcheck") openReport();
+      else if (target.id === "cheatsheet") openCheatsheet();
+      else if (target.id === "reset-all") openResetConfirm();
+      else if (target.id === "modal-reset") resetAll();
       else if (target.id === "download") downloadFile();
+      else if (target.id === "insert-ref") insertRef("draft");
+      else if (target.id === "insert-ref-debug") insertRef("debug-formula");
       else if (target.id === "modal-close") el("modal").hidden = true;
       else if (target.id === "reset-sheet") {
         const fresh = Lab.createWorkbook();
@@ -3233,7 +3443,12 @@ kbd {
         el("draft").value = item.answer;
         paintJudge(true);
         const box = el("judge");
-        if (box && box.classList.contains("ok")) box.textContent += " 这是参考答案，清空后再默写一遍会更牢。";
+        if (box && box.classList.contains("ok")) {
+          const note = document.createElement("span");
+          note.className = "takeaway";
+          note.textContent = "这是参考答案，清空后再默写一遍会更牢。";
+          box.appendChild(note);
+        }
       } else if (target.id === "clear-draft") {
         const item = level();
         state.drafts[item.id] = "";
@@ -3267,7 +3482,12 @@ kbd {
       if (event.target.id === "draft") paintJudge(true);
       if (event.target.id === "debug-formula") state.debugFormula = event.target.value;
       if (event.target.id === "debug-sheet") state.debugSheet = event.target.value;
+      rememberCaret(event.target);
     });
+
+    document.body.addEventListener("keyup", (event) => rememberCaret(event.target));
+    document.body.addEventListener("mouseup", (event) => rememberCaret(event.target));
+    document.body.addEventListener("focusout", (event) => rememberCaret(event.target));
 
     document.body.addEventListener("dblclick", (event) => {
       if (event.target.closest("td[data-c]")) {
@@ -3337,7 +3557,7 @@ kbd {
       const arrows = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] };
       if (arrows[event.key]) {
         event.preventDefault();
-        move(arrows[event.key][0], arrows[event.key][1]);
+        move(arrows[event.key][0], arrows[event.key][1], event.shiftKey);
         return;
       }
       if (event.key === "Delete" || event.key === "Backspace") {
